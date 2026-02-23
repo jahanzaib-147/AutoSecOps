@@ -191,7 +191,7 @@ const Settings = () => {
               onChange={(e) =>
                 handleSettingChange('emailAlerts', e.target.checked)
               }
-              colorScheme="brand"
+              colorScheme="blue"
             />
           </HStack>
 
@@ -209,7 +209,7 @@ const Settings = () => {
               onChange={(e) =>
                 handleSettingChange('criticialOnly', e.target.checked)
               }
-              colorScheme="brand"
+              colorScheme="blue"
               isDisabled={!settings.emailAlerts}
             />
           </HStack>
@@ -228,7 +228,7 @@ const Settings = () => {
               onChange={(e) =>
                 handleSettingChange('dailyDigest', e.target.checked)
               }
-              colorScheme="brand"
+              colorScheme="blue"
               isDisabled={!settings.emailAlerts}
             />
           </HStack>
@@ -309,7 +309,7 @@ const Settings = () => {
               onChange={(e) =>
                 handleSettingChange('requireMFA', e.target.checked)
               }
-              colorScheme="brand"
+              colorScheme="blue"
             />
           </HStack>
 
@@ -317,7 +317,7 @@ const Settings = () => {
             variant="outline"
             size="sm"
             w="fit-content"
-            colorScheme="brand"
+            colorScheme="blue"
           >
             Change Password
           </Button>
@@ -363,7 +363,7 @@ const Settings = () => {
               onChange={(e) =>
                 handleSettingChange('compactMode', e.target.checked)
               }
-              colorScheme="brand"
+              colorScheme="blue"
             />
           </HStack>
         </VStack>
@@ -414,7 +414,7 @@ const Settings = () => {
             <Text fontSize="xs" fontWeight="600" mb={2}>
               API Keys
             </Text>
-            <Button size="sm" variant="outline" colorScheme="brand">
+            <Button size="sm" variant="outline" colorScheme="blue">
               Manage API Keys
             </Button>
           </Box>

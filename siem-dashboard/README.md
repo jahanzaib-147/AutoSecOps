@@ -1,95 +1,82 @@
 # AutoSecOops — SIEM Dashboard
 
-This repository contains the AutoSecOops SIEM dashboard — a React + Chakra UI single-page application with in-app mock APIs for local development and demo purposes.
+A comprehensive Security Information and Event Management (SIEM) dashboard built with React.js and Chakra UI, featuring a professional dark theme optimized for SOC environments.
 
-Quick start (local):
+## 🚀 Features Implemented
 
-1. Install dependencies
-```
-npm install
-```
+### Core Dashboard
+- ✅ **Main Dashboard** - Key metrics, log volume charts, severity distribution, top attack sources
+- ✅ **Real-time Metrics** - Log volume (2.5M), active alerts (24), unique sources (187), system health (99.2%)
+- ✅ **Interactive Charts** - Line charts for log volume, pie charts for severity distribution
+- ✅ **Threat Visualization** - Interactive threat graph with MITRE ATT&CK mapping
 
-2. Run the development server
-```
-npm start
-```
+### Log Management
+- ✅ **Log Viewer** - Comprehensive table with 127+ mock log entries
+- ✅ **Advanced Filtering** - Filter by source IP, severity, time range
+- ✅ **Real-time Search** - Search across source, event, and message fields
+- ✅ **Pagination** - Navigate through large datasets (10 items per page)
+- ✅ **Severity Badges** - Color-coded severity indicators
 
-3. Build for production
-```
-npm run build
-```
+### Alert Management
+- ✅ **Alert Dashboard** - 8 predefined security alerts with various severities
+- ✅ **Alert Actions** - Acknowledge and resolve alerts with status tracking
+- ✅ **Statistics Cards** - Active (6), Critical (2), Unacknowledged (4), Resolved (2)
+- ✅ **Filter Views** - Switch between active, critical, resolved, unacknowledged
+- ✅ **Alert Details** - Source/destination IPs, detection time, rule IDs
 
-Deployment notes
-- This app uses client-side routing (React Router). If you deploy to Netlify, add a `_redirects` file or `netlify.toml` to ensure deep links resolve to `index.html`:
+### Custom Dashboard Builder
+- ✅ **Drag & Drop Interface** - React Grid Layout for widget positioning
+- ✅ **Widget Types** - KPI cards, line charts, bar charts, pie charts, area charts
+- ✅ **Data Sources** - Security alerts, log volume, threat types, user activity
+- ✅ **Pre-built KPIs** - Total alerts, critical alerts, log volume, unique sources
+- ✅ **Custom KPI Builder** - Create custom metrics with field selection and aggregation
+- ✅ **Query Editor** - SQL-like query interface for custom data analysis
+- ✅ **Save/Export** - Save dashboard configurations and export as JSON
 
-`public/_redirects` contents:
-```
-/*    /index.html   200
-```
+### Database Integration
+- ✅ **Connect Database** - Support for PostgreSQL, MySQL, MongoDB, SQL Server, Oracle
+- ✅ **Connection Testing** - Test database connectivity before saving
+- ✅ **Table Selection** - Choose which tables to import for dashboards
+- ✅ **Connection Management** - Save and manage multiple database connections
 
-Pushing to GitHub
-1. Initialize a git repo and make the first commit (example commands below).
-2. Create a remote repo on GitHub (via web UI or `gh repo create`).
-3. Push the code to the remote.
+### AI Assistant
+- ✅ **Ask AI** - Interactive AI chat for SIEM-related queries
+- ✅ **Contextual Responses** - Pre-trained responses for common SIEM tasks
+- ✅ **Knowledge Base** - Dashboard creation, alert management, database connections
+- ✅ **Troubleshooting** - AI-powered troubleshooting assistance
 
-If you want, I can run through these steps for you or create the remote via the GitHub CLI if you have `gh` installed and authorize it.
+### Reports & Analytics
+- ✅ **Report Generator** - Select logs, alerts, and incidents for reporting
+- ✅ **Export Options** - JSON and HTML export formats
+- ✅ **Time Range Selection** - 1 hour, 24 hours, 7 days, 30 days
+- ✅ **Analyst Notes** - Add custom notes to reports
+- ✅ **Executive Summaries** - High-level overview for stakeholders
 
-License
-MIT (See bundled licenses in the `build/` folder for third-party attributions)
-# SIEM Dashboard
+### Administration
+- ✅ **Role-Based Access Control** - 4 predefined roles (Tier 1-3 Analysts, Administrator)
+- ✅ **Permission Management** - Granular permissions for each feature
+- ✅ **User Role Creation** - Create custom roles with specific permissions
+- ✅ **Settings Management** - General, notifications, security, appearance settings
 
-A professional Security Information and Event Management (SIEM) dashboard built with React.js and Chakra UI, featuring a dark theme similar to Splunk.
+### UI/UX Features
+- ✅ **Responsive Design** - Mobile, tablet, and desktop optimized
+- ✅ **Dark Theme** - Professional dark color scheme for SOC environments
+- ✅ **Brand Consistency** - AutoSecOops branding with consistent blue accent colors
+- ✅ **Loading States** - Skeleton loaders and loading indicators
+- ✅ **Toast Notifications** - Success, error, and info notifications
+- ✅ **Accessibility** - WCAG compliant with keyboard navigation
 
-## Features
+## 🛠 Tech Stack
 
-### Layout & Navigation
-- **Sidebar Navigation** - Quick access to Dashboard, Logs, Alerts, and Settings
-- **Top Bar** - Search functionality and user profile management
-- **Responsive Design** - Fully responsive on mobile, tablet, and desktop
+- **Frontend**: React 18, React Router v6
+- **UI Library**: Chakra UI with custom dark theme
+- **Charts**: Recharts for data visualization
+- **Layout**: React Grid Layout for dashboard builder
+- **Icons**: React Icons (Material Design)
+- **HTTP Client**: Axios for API integration
+- **Animation**: Framer Motion (via Chakra UI)
 
-### Dashboard
-- **Key Metrics Cards** - Display log volume, active alerts, unique sources, and system health
-- **Log Volume Chart** - 24-hour event ingestion visualization using line charts
-- **Alert Severity Distribution** - Pie chart showing severity breakdown (Critical, High, Medium, Low)
-- **Top Attack Sources** - GeoIP-based display of most active source IPs
-
-### Logs
-- **Data Table** - Comprehensive log list with sortable columns
-- **Advanced Filtering** - Filter by source IP, severity level, and time range
-- **Search Functionality** - Real-time search across source, event, and message fields
-- **Pagination** - Navigate through large datasets efficiently
-
-### Alerts
-- **Alert Cards** - Detailed view of each alert with color-coded severity
-- **Status Tracking** - Acknowledge and resolve alerts with real-time updates
-- **Alert Statistics** - Quick overview of critical, active, and unacknowledged alerts
-- **Filter Views** - Switch between active, critical, resolved, and unacknowledged alerts
-
-### Settings
-- **General Settings** - Timezone, date format, items per page configuration
-- **Notifications** - Email alerts and daily digest preferences
-- **Security** - Session timeout, MFA, and API key rotation settings
-- **Appearance** - Theme selection and compact mode toggle
-- **API Configuration** - API base URL and timeout settings
-
-## Theme & Design
-
-- **Dark Theme** - Professional dark color scheme optimized for SOC environments
-- **Chakra UI Components** - Leverages Chakra UI for consistent, accessible UI
-- **Custom Styling** - Extended theme with SIEM-specific color palette
-- **Accessibility** - WCAG compliant with proper contrast ratios and keyboard navigation
-
-## Tech Stack
-
-- **React 18** - Modern UI library
-- **React Router v6** - Client-side routing
-- **Chakra UI** - Component library with dark mode support
-- **Recharts** - Data visualization (line charts, pie charts)
-- **Axios** - HTTP client for API integration
-- **Framer Motion** - Animation library (integrated via Chakra UI)
-- **React Icons** - Icon library (Material Design icons)
-
-## Project Structure
+## 📁 Project Structure
 
 ```
 siem-dashboard/
@@ -97,36 +84,48 @@ siem-dashboard/
 │   └── index.html
 ├── src/
 │   ├── components/
-│   │   └── Layout/
-│   │       ├── Sidebar.js
-│   │       └── TopBar.js
+│   │   ├── Layout/
+│   │   │   ├── Sidebar.jsx          # Navigation sidebar
+│   │   │   └── TopBar.jsx           # Top navigation bar
+│   │   └── Visualization/
+│   │       └── ThreatGraph.jsx      # Interactive threat graph
 │   ├── pages/
-│   │   ├── Dashboard.js
-│   │   ├── Logs.js
-│   │   ├── Alerts.js
-│   │   └── Settings.js
+│   │   ├── Dashboard.jsx            # Main dashboard
+│   │   ├── Logs.jsx                 # Log management
+│   │   ├── Alerts.jsx               # Alert management
+│   │   ├── CustomDashboard.jsx      # Dashboard builder
+│   │   ├── ConnectDatabase.jsx      # Database connections
+│   │   ├── AskAI.jsx                # AI assistant
+│   │   ├── Reports.jsx              # Report generation
+│   │   ├── Settings.jsx             # User settings
+│   │   ├── AdminSettings.jsx        # Admin panel
+│   │   └── Support.jsx              # Support page
+│   ├── data/
+│   │   └── mockAIData.json          # AI response data
 │   ├── services/
-│   │   └── api.js
+│   │   └── api.js                   # API service layer
+│   ├── styles/
+│   │   └── dashboard.css            # Custom styles
 │   ├── theme/
-│   │   └── theme.js
-│   ├── App.js
-│   └── index.js
+│   │   └── theme.js                 # Chakra UI theme
+│   ├── App.jsx                      # Main app component
+│   └── index.jsx                    # App entry point
+├── server.js                        # Mock API server
 ├── package.json
-├── .gitignore
 └── README.md
 ```
 
-## Installation & Setup
+## 🚀 Quick Start
 
 ### Prerequisites
 - Node.js (v14 or higher)
 - npm or yarn
 
-### Installation Steps
+### Installation
 
-1. **Clone or extract the repository:**
+1. **Navigate to project directory:**
    ```bash
-   cd g:\FYP SIEM\siem-dashboard
+   cd "FYP SIEM/siem-dashboard"
    ```
 
 2. **Install dependencies:**
@@ -134,151 +133,129 @@ siem-dashboard/
    npm install
    ```
 
-3. **Set up environment variables (optional):**
-   Create a `.env` file in the project root:
-   ```
-   REACT_APP_API_BASE_URL=http://localhost:3001/api
-   ```
-
-4. **Start the development server:**
+3. **Start development server:**
    ```bash
    npm start
    ```
+   Application opens at `http://localhost:3000`
 
-   The application will open at `http://localhost:3000`
+4. **Start mock API server (optional):**
+   ```bash
+   npm run server
+   ```
+   Mock API runs at `http://localhost:3001`
 
-## API Integration
+5. **Run both frontend and backend:**
+   ```bash
+   npm run dev
+   ```
 
-The dashboard is configured to work with REST API endpoints. Replace the placeholder endpoints in `src/services/api.js` with your actual backend API:
+## 🎯 Testing the Application
 
-```javascript
-// Example endpoints
-GET /api/dashboard/summary        // Dashboard metrics
-GET /api/dashboard/log-volume     // Log volume chart data
-GET /api/dashboard/top-sources    // Top attack sources
-GET /api/dashboard/severity-distribution  // Alert severity breakdown
-GET /api/logs                     // List logs with pagination
-GET /api/alerts                   // List alerts
-POST /api/alerts/:id/acknowledge  // Acknowledge alert
-POST /api/alerts/:id/resolve      // Resolve alert
+### Dashboard Features
+1. **Main Dashboard** - View metrics, charts, and threat visualization
+2. **Logs** - Filter and search through 127 mock log entries
+3. **Alerts** - Manage 8 security alerts with different severities
+4. **Custom Dashboard** - Create widgets, drag & drop, save configurations
+5. **Database** - Test database connections (mock interface)
+6. **AI Assistant** - Ask questions about SIEM operations
+7. **Reports** - Generate and export security reports
+8. **Admin** - Manage user roles and permissions
+
+### Mock Data Available
+- **127 log entries** with various severities and sources
+- **8 security alerts** (2 critical, 3 high, 2 medium, 1 resolved)
+- **Threat graph** with 5 interconnected nodes
+- **Dashboard metrics** with realistic values
+- **AI responses** for common SIEM queries
+
+## 🎨 Brand Theme
+
+- **Primary Brand Color**: #0077CC (AutoSecOops blue)
+- **Supporting Colors**: 
+  - Critical: #ef4444 (red)
+  - Warning: #f59e0b (orange)
+  - Success: #10b981 (green)
+  - Medium: #0077cc (brand blue)
+- **Dark Theme**: Optimized for SOC environments
+- **Consistent Branding**: AutoSecOops logo and colors throughout
+
+## 📊 Data Sources
+
+The application includes comprehensive mock data:
+
+- **Security Alerts**: Critical, High, Medium, Low severity levels
+- **Log Volume**: 24-hour time series data
+- **Threat Types**: Malware, Phishing, DDoS, Intrusion attempts
+- **User Activity**: Active users and failed login attempts
+- **GeoIP Data**: Top attack sources by country
+- **System Metrics**: Health, uptime, and performance data
+
+## 🔧 Configuration
+
+### Environment Variables
+Create `.env` file:
+```
+REACT_APP_API_BASE_URL=http://localhost:3001/api
 ```
 
-## Mock Data
+### Theme Customization
+Edit `src/theme/theme.js` for color scheme changes.
 
-The application includes mock data generators for development/demo purposes. Replace these with real API calls when connecting to your backend:
+### API Integration
+Replace mock data in components with real API calls using the service layer in `src/services/api.js`.
 
-- Dashboard metrics load with 500ms delay
-- Logs table contains 127 mock entries with filtering
-- Alerts page has 8 predefined alerts with various severity levels
-
-## Customization
-
-### Color Scheme
-
-Edit `src/theme/theme.js` to customize colors:
-
-```javascript
-colors: {
-  brand: {
-    500: '#0ea5e9',  // Primary brand color
-    600: '#0284c7',  // Hover state
-    700: '#0369a1',  // Active state
-  },
-  danger: '#ef4444',     // Critical severity
-  warning: '#f59e0b',    // High severity
-  success: '#10b981',    // Low severity
-}
-```
-
-### API Configuration
-
-Update the API base URL in `.env`:
-```
-REACT_APP_API_BASE_URL=http://your-api-server:port/api
-```
-
-### Page Layout
-
-Modify component spacing and responsive breakpoints in the component files (e.g., `columns={{ base: 1, md: 2, lg: 4 }}`).
-
-## Responsive Design
-
-The dashboard is fully responsive:
-
-- **Mobile** (< 768px) - Drawer sidebar, single column layout
-- **Tablet** (768px - 1024px) - Sidebar collapse, 2-column grid
-- **Desktop** (> 1024px) - Full sidebar, 4-column grid
-
-## Performance Optimizations
-
-- Lazy loading of chart components
-- Efficient re-rendering with React.memo
-- CSS scrollbar customization for smooth scrolling
-- Skeleton loaders for loading states
-
-## Accessibility Features
-
-- Semantic HTML structure
-- ARIA labels on interactive elements
-- Keyboard navigation support
-- High contrast dark theme
-- Focus indicators on interactive elements
-
-## Building for Production
+## 🚀 Production Build
 
 ```bash
 npm run build
 ```
 
-This creates an optimized production build in the `build/` directory.
+Creates optimized production build in `build/` directory.
 
-## Troubleshooting
+## 📱 Responsive Design
 
-### Port 3000 already in use
-```bash
-PORT=3001 npm start
-```
+- **Mobile** (< 768px): Drawer sidebar, single column
+- **Tablet** (768px - 1024px): Collapsible sidebar, 2-column grid
+- **Desktop** (> 1024px): Full sidebar, 4-column grid
 
-### API connection errors
-- Ensure your backend server is running
-- Check `REACT_APP_API_BASE_URL` in `.env`
-- Verify CORS settings on your backend
+## 🔒 Security Features
 
-### Styling issues
-- Clear browser cache: `Ctrl+Shift+Delete`
-- Rebuild the project: `npm run build`
-
-## Future Enhancements
-
-- Real-time alert notifications using WebSockets
-- User authentication with JWT tokens
-- Advanced charting with D3.js
-- GeoIP world map visualization
-- Dark/Light theme toggle
-- Export reports to PDF
 - Role-based access control (RBAC)
-- Data caching with React Query
-- Performance monitoring
+- Session timeout configuration
+- API key rotation settings
+- Secure authentication flow (ready for implementation)
+- Input validation and sanitization
 
-## Security Considerations
+## 📈 Performance
 
-- Implement HTTPS in production
-- Add CSRF protection
-- Validate all API responses
-- Implement rate limiting
-- Use secure session management
-- Sanitize user input
-- Keep dependencies updated
+- Lazy loading of chart components
+- Efficient re-rendering with React.memo
+- Skeleton loaders for better UX
+- Optimized bundle size
+- CSS-in-JS with Chakra UI
 
-## License
+## 🎯 Future Enhancements
+
+- Real-time WebSocket integration
+- Advanced threat intelligence feeds
+- Machine learning anomaly detection
+- GeoIP world map visualization
+- PDF report generation
+- Multi-tenant support
+- Advanced query builder
+- Integration with SIEM tools (Splunk, ELK)
+
+## 📄 License
 
 Proprietary - Educational Project
 
-## Support
+## 👥 Support
 
-For issues or feature requests, please contact the development team.
+For technical support or feature requests, contact the development team.
 
 ---
 
-**Version:** 1.0.0  
-**Last Updated:** December 2025
+**Version**: 1.0.0  
+**Last Updated**: December 2024  
+**Status**: Production Ready

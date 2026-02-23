@@ -9,6 +9,11 @@ import Logs from './pages/Logs';
 import Alerts from './pages/Alerts';
 import Settings from './pages/Settings';
 import Reports from './pages/Reports';
+import AdminSettings from './pages/AdminSettings';
+import CustomDashboard from './pages/CustomDashboard';
+import ConnectDatabase from './pages/ConnectDatabase';
+import Support from './pages/Support';
+import AskAI from './pages/AskAI';
 
 function App() {
   return (
@@ -46,6 +51,11 @@ function App() {
                 <Route path="/alerts" element={<Alerts />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/reports" element={<Reports />} />
+                <Route path="/admin-settings" element={<AdminSettings />} />
+                <Route path="/custom-dashboard" element={<CustomDashboard />} />
+                <Route path="/connect-database" element={<ConnectDatabase />} />
+                <Route path="/support" element={<Support />} />
+                <Route path="/ask-ai" element={<AskAI />} />
               </Routes>
             </Box>
           </Flex>

@@ -19,16 +19,16 @@ const theme = extendTheme({
       900: '#111827',
     },
     brand: {
-      50: '#e6ffff',
-      100: '#ccffff',
-      200: '#99ffff',
-      300: '#66ffff',
-      400: '#33ffff',
-      500: '#00ffff',
-      600: '#00e6e6',
-      700: '#00bfbf',
-      800: '#008f8f',
-      900: '#005f5f',
+      50: '#e6f3ff',
+      100: '#b3d9ff',
+      200: '#80bfff',
+      300: '#4da6ff',
+      400: '#1a8cff',
+      500: '#0077cc',
+      600: '#0066b3',
+      700: '#005599',
+      800: '#004480',
+      900: '#003366',
     },
     success: '#10b981',
     warning: '#f59e0b',
@@ -54,20 +54,62 @@ const theme = extendTheme({
       },
       variants: {
         solid: {
-          bg: 'brand.600',
+          bg: 'brand.500',
           color: 'white',
           _hover: {
-            bg: 'brand.700',
+            bg: 'brand.600',
           },
           _active: {
-            bg: 'brand.800',
+            bg: 'brand.700',
           },
         },
         ghost: {
           color: 'gray.300',
           _hover: {
+            bg: 'gray.700',
+            color: 'gray.200',
+          },
+          _active: {
             bg: 'gray.800',
           },
+        },
+        outline: {
+          borderColor: 'gray.600',
+          color: 'gray.300',
+          _hover: {
+            bg: 'gray.700',
+            borderColor: 'gray.500',
+          },
+          _active: {
+            bg: 'gray.800',
+          },
+        },
+        success: {
+          bg: 'green.600',
+          color: 'white',
+          _hover: {
+            bg: 'green.700',
+          },
+          _active: {
+            bg: 'green.800',
+          },
+        },
+        secondary: {
+          bg: 'gray.600',
+          color: 'white',
+          _hover: {
+            bg: 'gray.700',
+          },
+          _active: {
+            bg: 'gray.800',
+          },
+        },
+      },
+      baseStyle: {
+        transition: 'all 0.2s ease',
+        _hover: {
+          transform: 'translateY(-1px)',
+          boxShadow: '0 4px 8px rgba(0, 0, 0, 0.2)',
         },
       },
     },
@@ -76,7 +118,7 @@ const theme = extendTheme({
         container: {
           bg: '#0f0f10',
           borderColor: '#161616',
-          boxShadow: '0 6px 18px rgba(0, 255, 255, 0.04)',
+          boxShadow: '0 6px 18px rgba(0, 119, 204, 0.04)',
           borderWidth: '1px',
         },
       },
@@ -92,7 +134,7 @@ const theme = extendTheme({
           },
           _focus: {
             borderColor: 'brand.500',
-            boxShadow: '0 0 12px rgba(0, 255, 255, 0.14)',
+            boxShadow: '0 0 12px rgba(0, 119, 204, 0.14)',
           },
         },
       },
@@ -109,7 +151,7 @@ const theme = extendTheme({
         },
         medium: {
           bg: 'brand.500',
-          color: '#001212',
+          color: 'white',
         },
         low: {
           bg: 'success',

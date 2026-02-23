@@ -25,6 +25,11 @@ import {
   MdMenu,
   MdClose,
   MdSecurity,
+  MdBuild,
+  MdStorage,
+  MdHelp,
+  MdSmartToy,
+  MdAdminPanelSettings,
 } from 'react-icons/md';
 
 const Sidebar = () => {
@@ -41,10 +46,15 @@ const Sidebar = () => {
 
   const menuItems = [
     { label: 'Dashboard', path: '/dashboard', icon: MdDashboard },
+    { label: 'Custom Dashboard', path: '/custom-dashboard', icon: MdBuild },
     { label: 'Logs', path: '/logs', icon: MdArticle },
     { label: 'Alerts', path: '/alerts', icon: MdWarning },
     { label: 'Reports', path: '/reports', icon: MdAssessment },
+    { label: 'Connect Database', path: '/connect-database', icon: MdStorage },
+    { label: 'Ask AI', path: '/ask-ai', icon: MdSmartToy },
+    { label: 'Support', path: '/support', icon: MdHelp },
     { label: 'Settings', path: '/settings', icon: MdSettings },
+    { label: 'Admin Settings', path: '/admin-settings', icon: MdAdminPanelSettings },
   ];
 
   const NavItem = ({ item, onNavClick }) => {
@@ -84,7 +94,7 @@ const Sidebar = () => {
           <Box
             w={12}
             h={12}
-            bg="linear-gradient(135deg, #3B82F6 0%, #1E40AF 100%)"
+            bg="linear-gradient(135deg, #0077CC 0%, #005599 100%)"
             borderRadius="lg"
             display="flex"
             alignItems="center"
@@ -92,7 +102,7 @@ const Sidebar = () => {
             fontWeight="bold"
             fontSize="xl"
             color="white"
-            boxShadow="0 4px 12px rgba(59, 130, 246, 0.4)"
+            boxShadow="0 4px 12px rgba(0, 119, 204, 0.4)"
           >
             <Icon as={MdSecurity} boxSize={6} />
           </Box>
@@ -134,7 +144,7 @@ const Sidebar = () => {
                   <Box
                     w={10}
                     h={10}
-                    bg="linear-gradient(135deg, #3B82F6 0%, #1E40AF 100%)"
+                    bg="linear-gradient(135deg, #0077CC 0%, #005599 100%)"
                     borderRadius="lg"
                     display="flex"
                     alignItems="center"
@@ -142,7 +152,7 @@ const Sidebar = () => {
                     fontWeight="bold"
                     fontSize="lg"
                     color="white"
-                    boxShadow="0 4px 12px rgba(59, 130, 246, 0.4)"
+                    boxShadow="0 4px 12px rgba(0, 119, 204, 0.4)"
                   >
                     <Icon as={MdSecurity} boxSize={5} />
                   </Box>

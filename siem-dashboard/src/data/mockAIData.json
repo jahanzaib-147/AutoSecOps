@@ -1,0 +1,36 @@
+{
+  "aiResponses": {
+    "dashboard_creation": {
+      "keywords": ["dashboard", "create", "build", "custom"],
+      "response": "To create a custom dashboard, navigate to the Custom Dashboard Builder in the sidebar. You can add various widgets like metrics, charts, and graphs. Choose your data source, select the visualization type, and customize the layout to fit your needs. You can also export your dashboard configuration as JSON for backup or sharing."
+    },
+    "alert_management": {
+      "keywords": ["alert", "severity", "acknowledge", "resolve"],
+      "response": "Alerts in AutoSecOops are categorized by severity: Critical (immediate action required), High (significant concern), Medium (notable event), and Low (minor event). You can acknowledge alerts by clicking the 'Acknowledge' button, which marks them as reviewed. To resolve an alert, click the 'Resolve' button after investigation."
+    },
+    "database_connection": {
+      "keywords": ["database", "connect", "postgresql", "mysql", "mongodb"],
+      "response": "To connect a database, go to 'Connect Database' in the sidebar. We support PostgreSQL, MySQL, MongoDB, SQL Server, and Oracle. Enter your connection details (host, port, username, password), test the connection, and select which tables to import for your dashboards. Make sure your database allows connections from your IP address."
+    },
+    "user_roles": {
+      "keywords": ["role", "permission", "user", "access", "admin"],
+      "response": "User roles and permissions are managed in Admin Settings. There are four default roles: Tier 1 Analyst (basic access), Tier 2 Analyst (advanced features), Tier 3 Analyst (full access except admin), and Administrator (complete access). You can create custom roles with specific permissions tailored to your organization's needs."
+    },
+    "log_analysis": {
+      "keywords": ["log", "search", "filter", "analysis"],
+      "response": "The Logs page allows you to view and filter security events. Use the search bar to find specific events, filter by severity, source IP, or time range. You can sort logs by timestamp, severity, or source. Export functionality is available for further analysis or compliance reporting."
+    },
+    "report_generation": {
+      "keywords": ["report", "export", "generate", "json", "html"],
+      "response": "In the Reports section, you can generate custom reports by selecting logs, alerts, and incidents. Choose your time range, add analyst notes, and export as JSON or HTML format for sharing with stakeholders. Reports can include executive summaries and detailed technical findings."
+    },
+    "troubleshooting": {
+      "keywords": ["troubleshoot", "error", "problem", "issue", "fix"],
+      "response": "Common troubleshooting steps: 1) Check database connections in Connect Database, 2) Verify user permissions in Admin Settings, 3) Ensure data sources are properly configured, 4) Clear browser cache and cookies, 5) Check network connectivity, 6) Contact support if issues persist. Most connection issues are related to firewall settings or incorrect credentials."
+    },
+    "security_features": {
+      "keywords": ["security", "threat", "detection", "monitoring"],
+      "response": "AutoSecOops provides comprehensive security monitoring including real-time threat detection, alert management, log analysis, and custom dashboards. The system uses advanced analytics to identify potential security incidents and provides tools for investigation and response. Features include SIEM capabilities, threat intelligence integration, and automated response workflows."
+    }
+  }
+}

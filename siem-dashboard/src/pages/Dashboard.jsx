@@ -27,12 +27,12 @@ const MetricCard = ({ icon, label, value, change, trend = 'up', isLoading = fals
       borderColor="gray.700"
       border="1px solid"
       transition="all 0.3s"
-      _hover={{ borderColor: 'brand.500', boxShadow: '0 0 20px rgba(6, 182, 212, 0.1)' }}
+      _hover={{ borderColor: 'brand.500', boxShadow: '0 0 20px rgba(0, 119, 204, 0.1)' }}
     >
       <CardBody>
         <HStack justify="space-between" mb={4}>
           <Box
-            bg={trend === 'up' ? 'brand.600' : 'danger'}
+            bg={trend === 'up' ? 'brand.500' : 'danger'}
             p={3}
             borderRadius="lg"
             display="flex"
@@ -83,7 +83,7 @@ const Dashboard = () => {
   const [severityData, setSeverityData] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const COLORS = ['#ef4444', '#f59e0b', '#0ea5e9', '#10b981'];
+  const COLORS = ['#ef4444', '#f59e0b', '#0077cc', '#10b981'];
 
   // Mock data generation
   useEffect(() => {
@@ -187,7 +187,7 @@ const Dashboard = () => {
                     <Line
                       type="monotone"
                       dataKey="volume"
-                      stroke="#0EA5E9"
+                      stroke="#0077CC"
                       dot={false}
                       strokeWidth={2}
                       isAnimationActive={!isLoading}

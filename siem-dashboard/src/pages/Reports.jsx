@@ -87,7 +87,7 @@ const Reports = () => {
               </HStack>
               <Input placeholder="Analyst notes" value={analystNotes} onChange={e=>setAnalystNotes(e.target.value)} />
               <HStack>
-                <Button colorScheme="brand" onClick={exportJSON}>Export JSON</Button>
+                <Button colorScheme="blue" onClick={exportJSON}>Export JSON</Button>
                 <Button variant="ghost" onClick={exportHTML}>Export HTML</Button>
               </HStack>
             </VStack>
