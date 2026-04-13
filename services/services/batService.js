@@ -40,7 +40,20 @@ function generateIngestionBat({ apiBaseUrl, apiKey }) {
     `                      @{N='source';E=@{ip='127.0.0.1';hostname=$env:COMPUTERNAME}}; ` +
     `      if ($winLogs) { $logs += $winLogs; } ` +
     `    } Catch { ` +
-    `      Write-Host '[DEBUG] Collection Failed:' $_.Exception.Message; ` +
+    `      Try { ` +
+    `        $procLogs = Get-Process | Sort-Object CPU -Descending | Select-Object -First 5 | ` +
+    `          Select-Object @{N='timestamp';E={(Get-Date).ToString('yyyy-MM-ddTHH:mm:ssZ')}}, ` +
+    `                        @{N='message';E={'Process Monitoring: ' + $_.Name + ' is using CPU.'}}, ` +
+    `                        @{N='severity';E={'low'}}, ` +
+    `                        @{N='source';E=@{ip='127.0.0.1';hostname=$env:COMPUTERNAME}}; ` +
+    `        if ($procLogs) { $logs += $procLogs; } ` +
+    `        $logs += @{ ` +
+    `          timestamp=(Get-Date).ToString('yyyy-MM-ddTHH:mm:ssZ'); ` +
+    `          message=\"System Agent Heartbeat: [\" + $env:COMPUTERNAME + \"] is Online\"; ` +
+    `          severity='low'; ` +
+    `          source=@{ip='127.0.0.1';hostname=$env:COMPUTERNAME} ` +
+    `        }; ` +
+    `      } Catch { Write-Host '[DEBUG] All collection methods failed.' } ` +
     `    } ` +
     `  } ` +
     `  $payload = @{ api_key = '${apiKey}'; logs = $logs } | ConvertTo-Json -Depth 10; ` +
