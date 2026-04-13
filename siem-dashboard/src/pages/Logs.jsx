@@ -84,7 +84,16 @@ const Logs = () => {
 
   const totalPages = Math.ceil(total / itemsPerPage);
 
-  const uniqueSources = [...new Set(logs.map((log) => log?.source?.ip || log?.source || '').filter(Boolean))].slice(0, 10);
+  const uniqueSources = [...new Map(
+    logs
+      .map((log) => {
+        const ip = log?.source?.ip || (typeof log.source === 'string' ? log.source : '');
+        const hostname = log?.source?.hostname || '';
+        const label = hostname ? `${ip} (${hostname})` : ip;
+        return ip ? [ip, { ip, hostname, label }] : null;
+      })
+      .filter(Boolean)
+  ).values()].slice(0, 20);
 
   return (
     <VStack align="stretch" spacing={6}>
@@ -150,10 +159,10 @@ const Logs = () => {
                     boxShadow: '0 0 0 1px brand.500',
                   }}
                 >
-                  <option value="all">All Sources</option>
-                  {uniqueSources.map((source) => (
-                    <option key={source} value={source}>
-                      {source}
+                  <option value="all">All Machines</option>
+                  {uniqueSources.map((src) => (
+                    <option key={src.ip} value={src.ip}>
+                      {src.label}
                     </option>
                   ))}
                 </Select>
@@ -256,16 +265,28 @@ const Logs = () => {
                         {new Date(log.timestamp || log.ts || Date.now()).toLocaleString()}
                       </Td>
                       <Td fontSize="xs" fontFamily="mono" color="brand.400">
-                        {log?.source?.ip || log.source}
+                        {typeof log.source === 'object'
+                          ? (log.source?.ip || log.source?.hostname || '-')
+                          : (log.source || '-')}
                       </Td>
                       <Td fontSize="xs" fontFamily="mono" color="gray.400">
-                        {log?.destination?.ip || log.destination}
+                        {typeof log.destination === 'object'
+                          ? (log.destination?.ip || log.destination?.hostname || '-')
+                          : (log.destination || '-')}
                       </Td>
-                      <Td fontSize="xs">{log.port}</Td>
+                      <Td fontSize="xs">
+                        {typeof log.source === 'object' && log.source?.port
+                          ? log.source.port
+                          : (log.port || '-')}
+                      </Td>
                       <Td>
                         <SeverityBadge level={log.severity} />
                       </Td>
-                      <Td fontSize="xs">{log?.event?.type || log.event}</Td>
+                      <Td fontSize="xs">
+                        {typeof log.event === 'object'
+                          ? (log.event?.type || log.event?.description || '-')
+                          : (log.event || '-')}
+                      </Td>
                       {!isMobile && (
                         <Td fontSize="xs" color="gray.400" noOfLines={1}>
                           {log.message}

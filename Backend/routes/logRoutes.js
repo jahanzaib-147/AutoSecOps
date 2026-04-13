@@ -65,8 +65,8 @@ function logRoutes() {
         company_id: company._id,
         timestamp: parseTimestamp(l.timestamp),
         severity: normalizeSeverity(l.severity),
-        message: l.message,
-        source: l.source || {},
+        message: l.message || 'System Event (No description provided)',
+        source: l.source || { ip: req.ip },
         destination: l.destination || {},
         event: l.event || {},
         protocol: l.protocol,
@@ -78,13 +78,14 @@ function logRoutes() {
         ingestedAt: new Date(),
       }));
 
-      console.log(`[Log Ingestion] SUCCESS: Received ${docs.length} logs for company: ${company.name}`);
-      const inserted = await Log.insertMany(docs, { ordered: false });
+      console.log(`[Log Ingestion] SUCCESS: Storing ${docs.length} logs for ${company.name}`);
+      const result = await Log.insertMany(docs, { ordered: false });
+      const insertedCount = result.length || result.insertedCount || docs.length;
       
       // Fire-and-forget: Pass to async Rule Engine for Alert generation
       processLogsAgainstRules(company._id, docs).catch(err => console.error('[Rule Engine Hand-off Error]', err));
 
-      res.status(201).json({ success: true, inserted: inserted.length });
+      res.status(201).json({ success: true, inserted: insertedCount });
     } catch (err) {
       console.error('[Log Ingestion Error]', err);
       next(err);

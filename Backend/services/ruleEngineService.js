@@ -4,7 +4,7 @@ const { Alert } = require('../models/Alert');
 const { User } = require('../models/User');
 const { Role } = require('../models/Role');
 const { Setting } = require('../models/Setting');
-const { notifyCriticalAlert } = require('../services/notificationService');
+const { notifyCriticalAlert } = require('./notificationService');
 
 function getNestedValue(obj, path) {
   return path.split('.').reduce((acc, part) => acc && acc[part], obj);
@@ -12,11 +12,11 @@ function getNestedValue(obj, path) {
 
 function evaluateCondition(logValue, condition) {
   if (logValue == null) return false;
-  
+
   if (condition.operator === 'regex') {
     try {
       return new RegExp(condition.value, 'i').test(logValue);
-    } catch(e) { return false; }
+    } catch (e) { return false; }
   }
 
   const valStr = String(logValue).toLowerCase();
@@ -56,7 +56,7 @@ async function processLogsAgainstRules(companyId, newlyIngestedLogs) {
 
     // Loop through each rule to see if any new logs trip them
     for (const rule of rules) {
-      
+
       // Cooldown check (prevent spamming same rule within its timewindow if it just triggered)
       if (rule.lastTriggeredAt && (Date.now() - rule.lastTriggeredAt.getTime() < rule.timeWindow * 1000)) {
         continue;
@@ -99,7 +99,7 @@ async function processLogsAgainstRules(companyId, newlyIngestedLogs) {
 
           const count = await Log.countDocuments(timeQuery);
           if (count >= rule.threshold) {
-             shouldAlert = true;
+            shouldAlert = true;
           }
         }
 

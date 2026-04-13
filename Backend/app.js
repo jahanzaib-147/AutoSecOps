@@ -21,6 +21,7 @@ const { auditRoutes } = require('./routes/auditRoutes');
 const { settingRoutes } = require('./routes/settingRoutes');
 const { queryRoutes } = require('./routes/queryRoutes');
 const { userRoutes } = require('./routes/userRoutes');
+const { reportRoutes } = require('./routes/reportRoutes');
 
 function createApp() {
   const app = express();
@@ -69,6 +70,7 @@ function createApp() {
   app.use('/api/settings', settingRoutes());
   app.use('/api/query', queryRoutes());
   app.use('/api/users', userRoutes());
+  app.use('/api/reports', reportRoutes());
 
   // Compatibility endpoints (existing mock server routes)
   app.use('/api/dashboard', dashboardCompatRoutes());
