@@ -17,14 +17,6 @@ function generateIngestionBat({ apiBaseUrl, apiKey }) {
     `echo [SIEM] Press Ctrl+C to stop monitoring.\r\n` +
     `echo.\r\n` +
     `\r\n` +
-    `if not exist \"%LOG_FILE%\" (\r\n` +
-    `  echo [ERROR] logs.json not found in the same folder as this script.\r\n` +
-    `  echo Please create a logs.json file with a JSON array of logs.\r\n` +
-    `  echo.\r\n` +
-    `  timeout /t 10\r\n` +
-    `  goto loop\r\n` +
-    `)\r\n` +
-    `\r\n` +
     `echo [SIEM] Sending logs to %API_URL% at %TIME%...\r\n` +
     `\r\n` +
     `powershell -NoProfile -Command \"try { ` +
