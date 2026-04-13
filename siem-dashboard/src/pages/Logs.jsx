@@ -24,6 +24,7 @@ import {
   useBreakpointValue,
 } from '@chakra-ui/react';
 import { MdSearch, MdFilterList, MdChevronLeft, MdChevronRight } from 'react-icons/md';
+import { logsAPI } from '../services/api';
 
 const SeverityBadge = ({ level }) => {
   const variants = {
@@ -38,7 +39,6 @@ const SeverityBadge = ({ level }) => {
 
 const Logs = () => {
   const [logs, setLogs] = useState([]);
-  const [filteredLogs, setFilteredLogs] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState({
     source: 'all',
@@ -47,68 +47,41 @@ const Logs = () => {
   });
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
+  const [total, setTotal] = useState(0);
   const itemsPerPage = 10;
   const isMobile = useBreakpointValue({ base: true, md: false });
 
-  // Mock data generation
   useEffect(() => {
-    setIsLoading(true);
-    setTimeout(() => {
-      const mockLogs = Array.from({ length: 127 }, (_, i) => ({
-        id: i + 1,
-        timestamp: new Date(Date.now() - Math.random() * 86400000).toISOString(),
-        source: `192.168.1.${Math.floor(Math.random() * 254) + 1}`,
-        destination: `10.0.0.${Math.floor(Math.random() * 254) + 1}`,
-        port: [22, 80, 443, 3306, 5432][Math.floor(Math.random() * 5)],
-        severity: ['critical', 'high', 'medium', 'low'][
-          Math.floor(Math.random() * 4)
-        ],
-        event: [
-          'Failed login attempt',
-          'Port scan detected',
-          'Suspicious activity detected',
-          'Malware signature match',
-          'SQL injection attempt',
-          'Cross-site scripting detected',
-          'DDoS attack detected',
-          'Unauthorized access attempt',
-        ][Math.floor(Math.random() * 8)],
-        message: 'Multiple authentication failures from source IP',
-      }));
-      setLogs(mockLogs);
-      setFilteredLogs(mockLogs);
-      setIsLoading(false);
-    }, 500);
-  }, []);
-
-  // Apply filters
-  useEffect(() => {
-    let filtered = logs.filter((log) => {
-      const matchesSearch =
-        searchQuery === '' ||
-        log.source.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        log.event.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        log.message.toLowerCase().includes(searchQuery.toLowerCase());
-
-      const matchesSource =
-        filters.source === 'all' || log.source === filters.source;
-      const matchesSeverity =
-        filters.severity === 'all' || log.severity === filters.severity;
-
-      return matchesSearch && matchesSource && matchesSeverity;
-    });
-
-    setFilteredLogs(filtered);
     setCurrentPage(1);
-  }, [searchQuery, filters, logs]);
+  }, [searchQuery, filters.source, filters.severity, filters.timeRange]);
 
-  const paginatedLogs = filteredLogs.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
-  const totalPages = Math.ceil(filteredLogs.length / itemsPerPage);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setIsLoading(true);
+      try {
+        const res = await logsAPI.getLogs({
+          page: currentPage,
+          pageSize: itemsPerPage,
+          search: searchQuery,
+          source: filters.source === 'all' ? '' : filters.source,
+          severity: filters.severity === 'all' ? '' : filters.severity,
+        });
+        if (cancelled) return;
+        setLogs(res.data.data || []);
+        setTotal(res.data.total || 0);
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentPage, itemsPerPage, searchQuery, filters.source, filters.severity]);
 
-  const uniqueSources = [...new Set(logs.map((log) => log.source))].slice(0, 10);
+  const totalPages = Math.ceil(total / itemsPerPage);
+
+  const uniqueSources = [...new Set(logs.map((log) => log?.source?.ip || log?.source || '').filter(Boolean))].slice(0, 10);
 
   return (
     <VStack align="stretch" spacing={6}>
@@ -237,7 +210,7 @@ const Logs = () => {
 
             <HStack>
               <Text fontSize="xs" color="gray.400">
-                Showing {paginatedLogs.length} of {filteredLogs.length} logs
+                Showing {logs.length} of {total} logs
               </Text>
             </HStack>
           </VStack>
@@ -253,7 +226,7 @@ const Logs = () => {
                 <Skeleton key={i} h="50px" w="100%" />
               ))}
             </VStack>
-          ) : paginatedLogs.length > 0 ? (
+          ) : logs.length > 0 ? (
             <TableContainer>
               <Table size="sm">
                 <Thead>
@@ -268,28 +241,28 @@ const Logs = () => {
                   </Tr>
                 </Thead>
                 <Tbody>
-                  {paginatedLogs.map((log) => (
+                  {logs.map((log) => (
                     <Tr
-                      key={log.id}
+                      key={log._id || log.id}
                       borderBottom="1px solid"
                       borderColor="gray.700"
                       _hover={{ bg: 'gray.700' }}
                       transition="background 0.2s"
                     >
                       <Td fontSize="xs" color="gray.300">
-                        {new Date(log.timestamp).toLocaleString()}
+                        {new Date(log.timestamp || log.ts || Date.now()).toLocaleString()}
                       </Td>
                       <Td fontSize="xs" fontFamily="mono" color="brand.400">
-                        {log.source}
+                        {log?.source?.ip || log.source}
                       </Td>
                       <Td fontSize="xs" fontFamily="mono" color="gray.400">
-                        {log.destination}
+                        {log?.destination?.ip || log.destination}
                       </Td>
                       <Td fontSize="xs">{log.port}</Td>
                       <Td>
                         <SeverityBadge level={log.severity} />
                       </Td>
-                      <Td fontSize="xs">{log.event}</Td>
+                      <Td fontSize="xs">{log?.event?.type || log.event}</Td>
                       {!isMobile && (
                         <Td fontSize="xs" color="gray.400" noOfLines={1}>
                           {log.message}

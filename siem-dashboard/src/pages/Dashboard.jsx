@@ -19,6 +19,7 @@ import {
 } from 'react-icons/md';
 import { LineChart, Line, PieChart, Pie, Cell, ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 import ThreatGraph from '../components/Visualization/ThreatGraph';
+import { dashboardAPI } from '../services/api';
 
 const MetricCard = ({ icon, label, value, change, trend = 'up', isLoading = false }) => {
   return (
@@ -73,39 +74,49 @@ const MetricCard = ({ icon, label, value, change, trend = 'up', isLoading = fals
 };
 
 const Dashboard = () => {
-  const [metrics] = useState({
-    logVolume: '2.5M',
-    activeAlerts: '24',
-    topSources: '187',
-    systemHealth: '99.2%',
+  const [metrics, setMetrics] = useState({
+    logVolume: '—',
+    activeAlerts: '—',
+    uniqueSources: '—',
+    systemHealth: '—',
   });
   const [chartData, setChartData] = useState([]);
   const [severityData, setSeverityData] = useState([]);
+  const [topSources, setTopSources] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
   const COLORS = ['#ef4444', '#f59e0b', '#0077cc', '#10b981'];
 
-  // Mock data generation
   useEffect(() => {
-    setIsLoading(true);
-    setTimeout(() => {
-      // Mock log volume chart data
-      const logVolumeData = Array.from({ length: 24 }, (_, i) => ({
-        time: `${i}:00`,
-        volume: Math.floor(Math.random() * 150000) + 50000,
-      }));
-      setChartData(logVolumeData);
+    let cancelled = false;
+    (async () => {
+      setIsLoading(true);
+      try {
+        const [summaryRes, volumeRes, sevRes, topRes] = await Promise.all([
+          dashboardAPI.getSummary(),
+          dashboardAPI.getLogVolume('24h'),
+          dashboardAPI.getSeverityDistribution(),
+          dashboardAPI.getTopSources(10),
+        ]);
 
-      // Mock severity distribution
-      setSeverityData([
-        { name: 'Critical', value: 24 },
-        { name: 'High', value: 89 },
-        { name: 'Medium', value: 156 },
-        { name: 'Low', value: 342 },
-      ]);
-
-      setIsLoading(false);
-    }, 500);
+        if (cancelled) return;
+        const s = summaryRes.data;
+        setMetrics({
+          logVolume: s.logVolume,
+          activeAlerts: String(s.activeAlerts),
+          uniqueSources: String(s.uniqueSources),
+          systemHealth: `${s.systemHealth}%`,
+        });
+        setChartData(volumeRes.data);
+        setSeverityData(sevRes.data);
+        setTopSources(topRes.data);
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (
@@ -131,7 +142,7 @@ const Dashboard = () => {
         <MetricCard
           icon={MdPublic}
           label="Unique Sources"
-          value={metrics.topSources}
+          value={metrics.uniqueSources}
           change="-2.1%"
           trend="down"
           isLoading={isLoading}
@@ -282,20 +293,14 @@ const Dashboard = () => {
               <Skeleton h="200px" w="100%" />
             ) : (
               <VStack w="100%" spacing={3}>
-                {[
-                  { ip: '192.168.1.100', country: '🇨🇳 China', attacks: 452 },
-                  { ip: '10.0.0.50', country: '🇷🇺 Russia', attacks: 389 },
-                  { ip: '172.16.0.25', country: '🇰🇵 North Korea', attacks: 276 },
-                  { ip: '203.0.113.42', country: '🇮🇷 Iran', attacks: 198 },
-                  { ip: '198.51.100.89', country: '🇻🇳 Vietnam', attacks: 156 },
-                ].map((source, idx) => (
+                {topSources.map((source, idx) => (
                   <HStack key={idx} w="100%" justify="space-between" p={3} bg="gray.700" borderRadius="lg">
                     <VStack align="flex-start" spacing={0}>
                       <Text fontSize="sm" fontWeight="600">
                         {source.ip}
                       </Text>
                       <Text fontSize="xs" color="gray.400">
-                        {source.country}
+                        {source.country || 'Unknown'}
                       </Text>
                     </VStack>
                     <Text fontSize="sm" fontWeight="bold" color="danger">

@@ -1,0 +1,18 @@
+[
+  {
+    "timestamp": "2024-03-10T10:00:00Z",
+    "severity": "high",
+    "message": "Security Alert: Unauthorized login attempt from 192.168.1.50",
+    "source": { "ip": "192.168.1.50" },
+    "destination": { "ip": "10.0.0.1" },
+    "protocol": "SSH"
+  },
+  {
+    "timestamp": "2024-03-10T10:05:00Z",
+    "severity": "critical",
+    "message": "Potential SQL Injection detected on web server",
+    "source": { "ip": "45.12.33.1" },
+    "destination": { "ip": "10.0.0.5" },
+    "protocol": "HTTP"
+  }
+]

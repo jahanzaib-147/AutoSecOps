@@ -20,23 +20,24 @@ import {
   MdTimelapse,
   MdInfo,
 } from 'react-icons/md';
+import { alertsAPI, userAPI } from '../services/api';
+import { useAuth } from '../auth/AuthContext';
+import { Select } from '@chakra-ui/react';
 
-const AlertCard = ({ alert, onAcknowledge, onResolve }) => {
+const AlertCard = ({ alert, onAcknowledge, onResolve, onAssign, analysts }) => {
   const [isLoading, setIsLoading] = useState(false);
   const toast = useToast();
 
   const handleAcknowledge = async () => {
     setIsLoading(true);
     try {
-      // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await onAcknowledge(alert._id || alert.id);
       toast({
         title: 'Alert acknowledged',
         status: 'success',
         duration: 2000,
         isClosable: true,
       });
-      onAcknowledge(alert.id);
     } catch (error) {
       toast({
         title: 'Error',
@@ -53,15 +54,13 @@ const AlertCard = ({ alert, onAcknowledge, onResolve }) => {
   const handleResolve = async () => {
     setIsLoading(true);
     try {
-      // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await onResolve(alert._id || alert.id);
       toast({
         title: 'Alert resolved',
         status: 'success',
         duration: 2000,
         isClosable: true,
       });
-      onResolve(alert.id);
     } catch (error) {
       toast({
         title: 'Error',
@@ -152,19 +151,19 @@ const AlertCard = ({ alert, onAcknowledge, onResolve }) => {
             <Box>
               <Text fontSize="xs" color="gray.500">Source</Text>
               <Text fontSize="xs" fontFamily="mono" color="brand.400">
-                {alert.source}
+                {alert?.source?.ip || alert.source}
               </Text>
             </Box>
             <Box>
               <Text fontSize="xs" color="gray.500">Destination</Text>
               <Text fontSize="xs" fontFamily="mono" color="gray.300">
-                {alert.destination}
+                {alert?.destination?.ip || alert.destination}
               </Text>
             </Box>
             <Box>
               <Text fontSize="xs" color="gray.500">Detection Time</Text>
               <Text fontSize="xs" color="gray.300">
-                {new Date(alert.timestamp).toLocaleString()}
+                {new Date(alert.timestamp || Date.now()).toLocaleString()}
               </Text>
             </Box>
             <Box>
@@ -176,29 +175,59 @@ const AlertCard = ({ alert, onAcknowledge, onResolve }) => {
           </SimpleGrid>
 
           {/* Action Buttons */}
-          <HStack spacing={2} pt={2}>
-            {!alert.acknowledged && (
-              <Button
-                size="xs"
-                variant="solid"
-                leftIcon={<MdCheckCircle />}
-                onClick={handleAcknowledge}
-                isLoading={isLoading}
-              >
-                Acknowledge
-              </Button>
+          <HStack spacing={4} pt={2} align="center" wrap="wrap">
+            <HStack spacing={2}>
+              {!alert.acknowledged && (
+                <Button
+                  size="xs"
+                  variant="solid"
+                  leftIcon={<MdCheckCircle />}
+                  onClick={handleAcknowledge}
+                  isLoading={isLoading}
+                >
+                  Acknowledge
+                </Button>
+              )}
+              {!alert.resolved && (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  leftIcon={<MdClose />}
+                  onClick={handleResolve}
+                  isLoading={isLoading}
+                >
+                  Resolve
+                </Button>
+              )}
+            </HStack>
+
+            {!alert.resolved && analysts.length > 0 && (
+              <HStack spacing={2}>
+                <Text fontSize="xs" color="gray.500">Assign To:</Text>
+                <Select
+                  size="xs"
+                  w="150px"
+                  placeholder={alert.assigneeId ? "Change Assignee" : "Select Analyst"}
+                  defaultValue={alert.assigneeId || ''}
+                  bg="gray.700"
+                  borderColor="gray.600"
+                  onChange={(e) => onAssign(alert._id || alert.id, e.target.value)}
+                >
+                  {analysts.map(u => (
+                    <option key={u._id} value={u._id} style={{ backgroundColor: '#2D3748' }}>
+                      {u.name} ({u.roleId?.roleKey || 'analyst'})
+                    </option>
+                  ))}
+                </Select>
+              </HStack>
             )}
-            {!alert.resolved && (
-              <Button
-                size="xs"
-                variant="ghost"
-                leftIcon={<MdClose />}
-                onClick={handleResolve}
-                isLoading={isLoading}
-              >
-                Resolve
-              </Button>
+
+            {alert.assigneeId && (
+              <Badge colorScheme="purple" variant="outline" fontSize="10px">
+                Assigned
+              </Badge>
             )}
+
             {alert.resolved && (
               <Badge bg="gray.600" color="white" fontSize="xs">
                 Resolved
@@ -213,132 +242,83 @@ const AlertCard = ({ alert, onAcknowledge, onResolve }) => {
 
 const Alerts = () => {
   const [alerts, setAlerts] = useState([]);
+  const [analysts, setAnalysts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [filter, setFilter] = useState('active');
+  const { user } = useAuth();
   const toast = useToast();
 
-  // Mock data generation
   useEffect(() => {
-    setIsLoading(true);
-    setTimeout(() => {
-      const mockAlerts = [
-        {
-          id: 1,
-          title: 'Multiple Failed Authentication Attempts',
-          description: 'Brute force attack detected on SSH port 22',
-          severity: 'critical',
-          source: '203.0.113.42',
-          destination: '192.168.1.100',
-          timestamp: new Date(Date.now() - 5 * 60000),
-          ruleId: 'RULE-001',
-          acknowledged: true,
-          resolved: false,
-        },
-        {
-          id: 2,
-          title: 'SQL Injection Attempt Blocked',
-          description: 'Malicious SQL query detected in web form submission',
-          severity: 'high',
-          source: '198.51.100.89',
-          destination: '10.0.0.50',
-          timestamp: new Date(Date.now() - 15 * 60000),
-          ruleId: 'RULE-042',
-          acknowledged: false,
-          resolved: false,
-        },
-        {
-          id: 3,
-          title: 'Unusual Outbound Connection',
-          description: 'High-volume data transfer to suspicious destination',
-          severity: 'high',
-          source: '192.168.1.50',
-          destination: '203.0.113.99',
-          timestamp: new Date(Date.now() - 30 * 60000),
-          ruleId: 'RULE-087',
-          acknowledged: false,
-          resolved: false,
-        },
-        {
-          id: 4,
-          title: 'Cross-Site Scripting (XSS) Detected',
-          description: 'Potential XSS payload detected in HTTP request',
-          severity: 'medium',
-          source: '192.168.100.200',
-          destination: '10.0.0.80',
-          timestamp: new Date(Date.now() - 45 * 60000),
-          ruleId: 'RULE-056',
-          acknowledged: true,
-          resolved: false,
-        },
-        {
-          id: 5,
-          title: 'Port Scan Detected',
-          description: 'Sequential port scan from single source IP',
-          severity: 'medium',
-          source: '172.16.0.25',
-          destination: '192.168.1.0/24',
-          timestamp: new Date(Date.now() - 60 * 60000),
-          ruleId: 'RULE-012',
-          acknowledged: false,
-          resolved: false,
-        },
-        {
-          id: 6,
-          title: 'Suspicious File Upload',
-          description: 'Executable file uploaded to document directory',
-          severity: 'high',
-          source: '192.168.1.75',
-          destination: '10.0.0.45',
-          timestamp: new Date(Date.now() - 2 * 60 * 60000),
-          ruleId: 'RULE-098',
-          acknowledged: true,
-          resolved: true,
-        },
-        {
-          id: 7,
-          title: 'Unusual Database Access Pattern',
-          description: 'Abnormal query frequency and resource consumption',
-          severity: 'medium',
-          source: '192.168.1.120',
-          destination: '10.0.0.25',
-          timestamp: new Date(Date.now() - 3 * 60 * 60000),
-          ruleId: 'RULE-073',
-          acknowledged: false,
-          resolved: false,
-        },
-        {
-          id: 8,
-          title: 'DDoS Attack Detected',
-          description: 'High volume of requests from multiple sources',
-          severity: 'critical',
-          source: 'Multiple IPs',
-          destination: '192.168.1.10',
-          timestamp: new Date(Date.now() - 4 * 60 * 60000),
-          ruleId: 'RULE-002',
-          acknowledged: false,
-          resolved: true,
-        },
-      ];
-
-      setAlerts(mockAlerts);
-      setIsLoading(false);
-    }, 500);
+    fetchAnalysts();
   }, []);
 
-  const handleAcknowledge = (alertId) => {
-    setAlerts(
-      alerts.map((alert) =>
-        alert.id === alertId ? { ...alert, acknowledged: true } : alert
-      )
-    );
+  const fetchAnalysts = async () => {
+    try {
+      const res = await userAPI.list();
+      // Filter only analysts/admins
+      const filtered = res.data.filter(u => ['analyst', 'admin'].includes(u.roleId?.roleKey));
+      setAnalysts(filtered);
+    } catch (e) {
+      console.error("Failed to fetch analysts", e);
+    }
   };
 
-  const handleResolve = (alertId) => {
-    setAlerts(
-      alerts.map((alert) =>
-        alert.id === alertId ? { ...alert, resolved: true } : alert
-      )
-    );
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setIsLoading(true);
+      try {
+        const status =
+          filter === 'active'
+            ? 'active'
+            : filter === 'resolved'
+            ? 'resolved'
+            : filter === 'unacknowledged'
+            ? 'unacknowledged'
+            : '';
+        const severity = filter === 'critical' ? 'critical' : '';
+
+        const res = await alertsAPI.getAlerts({ page: 1, pageSize: 50, severity, status });
+        if (cancelled) return;
+        setAlerts(res.data.data || []);
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [filter]);
+
+  const handleAcknowledge = async (alertId) => {
+    await alertsAPI.acknowledgeAlert(alertId);
+    setAlerts((prev) => prev.map((a) => (String(a._id || a.id) === String(alertId) ? { ...a, acknowledged: true } : a)));
+  };
+
+  const handleResolve = async (alertId) => {
+    await alertsAPI.resolveAlert(alertId);
+    setAlerts((prev) => prev.map((a) => (String(a._id || a.id) === String(alertId) ? { ...a, resolved: true, status: 'resolved' } : a)));
+  };
+
+  const handleAssign = async (alertId, assigneeId) => {
+    if (!assigneeId) return;
+    try {
+      await alertsAPI.assignAlert(alertId, assigneeId);
+      setAlerts((prev) => prev.map((a) => (String(a._id || a.id) === String(alertId) ? { ...a, assigneeId } : a)));
+      toast({
+        title: 'Alert Assigned',
+        description: 'The analyst has been notified via email.',
+        status: 'success',
+        duration: 3000,
+        isClosable: true,
+      });
+    } catch (error) {
+      toast({
+        title: 'Assignment Failed',
+        description: error?.response?.data?.error || 'Could not assign alert',
+        status: 'error',
+      });
+    }
   };
 
   const filteredAlerts = alerts.filter((alert) => {
@@ -478,10 +458,12 @@ const Alerts = () => {
           <VStack spacing={3}>
             {filteredAlerts.map((alert) => (
               <AlertCard
-                key={alert.id}
+                key={alert._id || alert.id}
                 alert={alert}
                 onAcknowledge={handleAcknowledge}
                 onResolve={handleResolve}
+                onAssign={handleAssign}
+                analysts={analysts}
               />
             ))}
           </VStack>

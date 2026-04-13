@@ -38,13 +38,33 @@ import {
   MdVisibility, 
   MdVisibilityOff,
   MdRefresh,
+  MdDownload,
 } from 'react-icons/md';
+import { companyAPI, systemAPI } from '../services/api';
+import { useAuth } from '../auth/AuthContext';
 
 const ConnectDatabase = () => {
   const toast = useToast();
+  const { user } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState(null);
+  const [isDownloadingBat, setIsDownloadingBat] = useState(false);
+  const [systemHealth, setSystemHealth] = useState({ db: 'checking...', status: 'loading' });
+
+  React.useEffect(() => {
+    const checkHealth = async () => {
+      try {
+        const res = await systemAPI.getHealth();
+        setSystemHealth(res.data);
+      } catch (err) {
+        setSystemHealth({ db: 'error', status: 'offline' });
+      }
+    };
+    checkHealth();
+    const interval = setInterval(checkHealth, 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   const [connections, setConnections] = useState([
     {
@@ -220,63 +240,103 @@ const ConnectDatabase = () => {
       {/* Header */}
       <Card bg="gray.800" borderColor="gray.700" border="1px solid">
         <CardBody>
-          <HStack>
+          <HStack justify="space-between" align="flex-start">
             <Icon as={MdStorage} boxSize={6} color="brand.500" />
-            <VStack align="flex-start" spacing={0}>
-              <Text fontWeight="bold" fontSize="lg">
-                Database Connections
-              </Text>
-              <Text fontSize="xs" color="gray.400">
-                Connect your databases for security monitoring
-              </Text>
-            </VStack>
+            <HStack justify="space-between" flex={1} align="flex-start">
+              <VStack align="flex-start" spacing={0}>
+                <Text fontWeight="bold" fontSize="lg">
+                  Database Connections
+                </Text>
+                <Text fontSize="xs" color="gray.400">
+                  Connect your databases for security monitoring
+                </Text>
+              </VStack>
+
+              {user?.role?.roleKey === 'admin' && (
+                <Button
+                  leftIcon={<MdDownload />}
+                  size="sm"
+                  variant="outline"
+                  isLoading={isDownloadingBat}
+                  onClick={async () => {
+                    setIsDownloadingBat(true);
+                    try {
+                      const res = await companyAPI.downloadIngestionBat();
+                      const blob = new Blob([res.data], { type: 'application/octet-stream' });
+                      const url = window.URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = 'autosecoops-ingestion.bat';
+                      document.body.appendChild(a);
+                      a.click();
+                      a.remove();
+                      window.URL.revokeObjectURL(url);
+                      toast({
+                        title: 'Downloaded',
+                        description: 'Ingestion .bat downloaded. Share it with your company users.',
+                        status: 'success',
+                        duration: 3000,
+                        isClosable: true,
+                      });
+                    } catch (err) {
+                      toast({
+                        title: 'Download failed',
+                        description: err?.response?.data?.message || err.message || 'Unable to download .bat',
+                        status: 'error',
+                        duration: 3000,
+                        isClosable: true,
+                      });
+                    } finally {
+                      setIsDownloadingBat(false);
+                    }
+                  }}
+                >
+                  Download Ingestion .bat
+                </Button>
+              )}
+            </HStack>
           </HStack>
         </CardBody>
       </Card>
 
-      {/* Existing Connections */}
+      {/* Real System Database Connection */}
       <Card bg="gray.800" borderColor="gray.700" border="1px solid">
         <CardBody>
-          <Text fontWeight="bold" mb={4}>Active Connections</Text>
+          <HStack justify="space-between" mb={4}>
+            <Text fontWeight="bold">Main System Connectivity</Text>
+            <Button size="xs" variant="ghost" leftIcon={<MdRefresh />} onClick={async () => {
+              setSystemHealth({ ...systemHealth, db: 'checking...' });
+              try { const res = await systemAPI.getHealth(); setSystemHealth(res.data); } catch(e) { setSystemHealth({db:'error'}); }
+            }}>Refresh Status</Button>
+          </HStack>
           <TableContainer>
             <Table size="sm">
               <Thead>
                 <Tr borderBottom="1px solid" borderColor="gray.700">
-                  <Th color="gray.400">Name</Th>
-                  <Th color="gray.400">Type</Th>
-                  <Th color="gray.400">Host</Th>
-                  <Th color="gray.400">Database</Th>
+                  <Th color="gray.400">Component</Th>
+                  <Th color="gray.400">Connection String</Th>
                   <Th color="gray.400">Status</Th>
-                  <Th color="gray.400">Last Connected</Th>
-                  <Th color="gray.400">Actions</Th>
                 </Tr>
               </Thead>
               <Tbody>
-                {connections.map(conn => (
-                  <Tr key={conn.id} borderBottom="1px solid" borderColor="gray.700">
-                    <Td fontWeight="600">{conn.name}</Td>
-                    <Td>
-                      <Badge variant="outline">{conn.type.toUpperCase()}</Badge>
-                    </Td>
-                    <Td fontFamily="mono" fontSize="sm">{conn.host}:{conn.port}</Td>
-                    <Td>{conn.database}</Td>
-                    <Td>
-                      <Badge variant={getStatusColor(conn.status)}>
-                        {conn.status}
-                      </Badge>
-                    </Td>
-                    <Td fontSize="sm" color="gray.400">{conn.lastConnected}</Td>
-                    <Td>
-                      <HStack spacing={2}>
-                        <IconButton icon={<MdRefresh />} size="xs" variant="ghost" />
-                        <IconButton icon={<MdClose />} size="xs" variant="ghost" colorScheme="red" />
-                      </HStack>
-                    </Td>
-                  </Tr>
-                ))}
+                <Tr borderBottom="1px solid" borderColor="gray.700">
+                  <Td fontWeight="600">Core MongoDB (SIEM Store)</Td>
+                  <Td fontFamily="mono" fontSize="xs">mongodb://localhost:27017/siem_dashboard</Td>
+                  <Td>
+                    <Badge variant={systemHealth.db === 'connected' ? 'success' : 'danger'}>
+                      {systemHealth.db.toUpperCase()}
+                    </Badge>
+                  </Td>
+                </Tr>
               </Tbody>
             </Table>
           </TableContainer>
+          {systemHealth.db !== 'connected' && (
+            <Alert status="error" mt={4} size="sm">
+              <AlertIcon />
+              <Text fontSize="xs">Database is unreachable. Please ensure MongoDB Server is running on your machine.</Text>
+            </Alert>
+          )}
         </CardBody>
       </Card>
 

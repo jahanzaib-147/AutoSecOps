@@ -1,87 +1,110 @@
-// In-app mock API implementation (no external Node server required).
-// Exports functions that return Promises with an { data } shape similar to Axios.
+import { http } from './http';
 
-const delay = (ms = 350) => new Promise((res) => setTimeout(res, ms));
+export const authAPI = {
+  register: (payload) => http.post('/auth/register', payload),
+  login: (payload) => http.post('/auth/login', payload),
+  me: () => http.get('/auth/me'),
+  logout: () => http.post('/auth/logout'),
+};
 
-// Mock data generators
-const mockLogVolume = (points = 24) =>
-  Array.from({ length: points }, (_, i) => ({ time: `${i}:00`, volume: Math.floor(Math.random() * 150000) + 50000 }));
+export const companyAPI = {
+  downloadIngestionBat: () =>
+    http.get('/companies/me/ingestion-bat', {
+      responseType: 'blob',
+    }),
+};
 
-const mockSeverityDistribution = () => [
-  { name: 'Critical', value: 24 },
-  { name: 'High', value: 89 },
-  { name: 'Medium', value: 156 },
-  { name: 'Low', value: 342 },
-];
-
-const mockTopSources = (limit = 10) =>
-  Array.from({ length: limit }).map((_, i) => ({ source: `192.0.2.${i + 1}`, attacks: Math.floor(Math.random() * 500) + 20 }));
-
-const mockLogsList = (count = 200) =>
-  Array.from({ length: count }).map((_, i) => ({ id: `log-${i + 1}`, ts: Date.now() - i * 60000, source: `src-${i % 8}`, severity: ['Low', 'Medium', 'High', 'Critical'][i % 4], message: `Sample log message ${i + 1}` }));
-
-const mockAlertsList = (count = 40) =>
-  Array.from({ length: count }).map((_, i) => ({ id: `alert-${i + 1}`, ts: Date.now() - i * 3600000, severity: ['Low', 'Medium', 'High', 'Critical'][i % 4], title: `Alert ${i + 1}`, acknowledged: false }));
-
-// Exported mock API objects
 export const dashboardAPI = {
-  getSummary: async () => {
-    await delay(250);
-    return { data: { logVolume: '2.5M', activeAlerts: 24, uniqueSources: 187, systemHealth: '99.2%' } };
-  },
-  getLogVolume: async (timeRange = '24h') => {
-    await delay(300);
-    return { data: mockLogVolume(24) };
-  },
-  getTopSources: async (limit = 10) => {
-    await delay(200);
-    return { data: mockTopSources(limit) };
-  },
-  getSeverityDistribution: async () => {
-    await delay(200);
-    return { data: mockSeverityDistribution() };
-  },
+  getSummary: () => http.get('/dashboard/summary'),
+  getLogVolume: (timeRange = '24h') => http.get('/dashboard/log-volume', { params: { range: timeRange } }),
+  getTopSources: (limit = 10) => http.get('/dashboard/top-sources', { params: { limit } }),
+  getSeverityDistribution: () => http.get('/dashboard/severity-distribution'),
 };
 
 export const logsAPI = {
-  getLogs: async ({ page = 1, pageSize = 20, search = '', severity = 'all' } = {}) => {
-    await delay(300);
-    const all = mockLogsList(200).filter((l) => (severity === 'all' ? true : l.severity === severity) && (search ? l.message.includes(search) || l.source.includes(search) : true));
-    const start = (page - 1) * pageSize;
-    const items = all.slice(start, start + pageSize);
-    return { data: { items, total: all.length, page, pageSize } };
-  },
-  getLog: async (id) => {
-    await delay(150);
-    return { data: { id, ts: Date.now(), source: 'src-1', severity: 'Medium', message: `Detailed log for ${id}` } };
-  },
+  getLogs: ({ page = 1, pageSize = 10, search = '', source = '', severity = '' } = {}) =>
+    http.get('/logs', { params: { page, limit: pageSize, search, source, severity } }),
+  getLog: (id) => http.get(`/logs/${id}`),
 };
 
 export const alertsAPI = {
-  getAlerts: async ({ page = 1, pageSize = 20, severity = 'all' } = {}) => {
-    await delay(250);
-    const all = mockAlertsList(40).filter((a) => (severity === 'all' ? true : a.severity === severity));
-    const start = (page - 1) * pageSize;
-    const items = all.slice(start, start + pageSize);
-    return { data: { items, total: all.length, page, pageSize } };
-  },
-  getAlert: async (id) => {
-    await delay(150);
-    return { data: { id, ts: Date.now(), severity: 'High', title: `Alert ${id}`, details: 'Mock alert details' } };
-  },
-  acknowledgeAlert: async (id) => {
-    await delay(150);
-    return { data: { success: true, id } };
-  },
-  resolveAlert: async (id) => {
-    await delay(150);
-    return { data: { success: true, id } };
-  },
+  getAlerts: ({ page = 1, pageSize = 10, severity = '', status = '' } = {}) =>
+    http.get('/alerts', { params: { page, limit: pageSize, severity, status } }),
+  acknowledgeAlert: (alertId) => http.post(`/alerts/${alertId}/acknowledge`),
+  resolveAlert: (alertId) => http.post(`/alerts/${alertId}/resolve`),
+  assignAlert: (alertId, assigneeId) => http.post(`/alerts/${alertId}/assign`, { assigneeId }),
 };
 
-// Default export for compatibility
+export const dashboardsAPI = {
+  create: (payload) => http.post('/dashboards', payload),
+  list: () => http.get('/dashboards'),
+};
+
+export const kpisAPI = {
+  create: (payload) => http.post('/kpis', payload),
+  list: () => http.get('/kpis'),
+};
+
+export const supportAPI = {
+  createTicket: (payload) => http.post('/support', payload),
+  listTickets: () => http.get('/support'),
+};
+
+export const askAiAPI = {
+  runMl: (payload) => http.post('/askai/ml', payload),
+  getMl: (id) => http.get(`/askai/ml/${id}`),
+};
+
+export const rulesAPI = {
+  list: () => http.get('/rules'),
+  create: (payload) => http.post('/rules', payload),
+  update: (id, payload) => http.put(`/rules/${id}`, payload),
+  delete: (id) => http.delete(`/rules/${id}`)
+};
+
+export const systemAPI = {
+  getHealth: () => http.get('/health'),
+};
+
+export const reportsAPI = {
+  list: () => http.get('/reports'),
+  generate: (payload) => http.post('/reports/generate', payload),
+  getData: (id) => http.get(`/reports/${id}/data`),
+};
+
+export const settingsAPI = {
+  get: () => http.get('/settings'),
+  update: (payload) => http.put('/settings', payload),
+};
+
+export const auditAPI = {
+  list: () => http.get('/audit'),
+};
+
+export const queryAPI = {
+  aggregate: (payload) => http.post('/query/aggregate', payload),
+};
+
+export const userAPI = {
+  list: () => http.get('/users'),
+  createAnalyst: (payload) => http.post('/users/create-analyst', payload),
+};
+
 export default {
+  authAPI,
+  companyAPI,
   dashboardAPI,
   logsAPI,
   alertsAPI,
+  dashboardsAPI,
+  kpisAPI,
+  supportAPI,
+  askAiAPI,
+  rulesAPI,
+  systemAPI,
+  reportsAPI,
+  settingsAPI,
+  auditAPI,
+  queryAPI,
+  userAPI,
 };

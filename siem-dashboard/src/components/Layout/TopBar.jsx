@@ -25,11 +25,15 @@ import {
   MdLogout,
   MdSettings,
 } from 'react-icons/md';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../auth/AuthContext';
 
 const TopBar = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [notificationCount] = useState(3);
   const isMobile = useBreakpointValue({ base: true, md: false });
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
 
   const handleSearch = (e) => {
     setSearchQuery(e.target.value);
@@ -107,7 +111,7 @@ const TopBar = () => {
               _hover={{ opacity: 0.8 }}
             >
               <Avatar
-                name="Admin User"
+                name={user?.name || user?.email || 'User'}
                 size="sm"
                 bg="brand.600"
                 color="white"
@@ -117,10 +121,10 @@ const TopBar = () => {
                 <HStack spacing={1}>
                   <VStack spacing={0} align="flex-start">
                     <Text fontSize="xs" fontWeight="600">
-                      Admin User
+                      {user?.name || user?.email || 'User'}
                     </Text>
                     <Text fontSize="xs" color="gray.500">
-                      System Administrator
+                      {user?.role?.name || user?.role?.roleKey || 'Member'}
                     </Text>
                   </VStack>
                   <Icon as={MdKeyboardArrowDown} boxSize={5} color="gray.500" />
@@ -146,6 +150,10 @@ const TopBar = () => {
                 _hover={{ bg: 'gray.700' }}
                 color="gray.100"
                 icon={<MdLogout />}
+                onClick={async () => {
+                  await logout();
+                  navigate('/login');
+                }}
               >
                 Logout
               </MenuItem>

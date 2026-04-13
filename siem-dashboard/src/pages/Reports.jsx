@@ -5,117 +5,228 @@ import {
   HStack,
   Text,
   Button,
-  Checkbox,
   Select,
   Input,
   Card,
   CardBody,
+  Table,
+  Thead,
+  Tbody,
+  Tr,
+  Th,
+  Td,
+  Badge,
+  useToast,
+  Spinner,
+  Icon,
+  Divider,
+  Flex,
 } from '@chakra-ui/react';
-
-// Simple Reports page — select logs/alerts/incidents and export JSON or HTML
-
-const mockLogs = Array.from({ length: 12 }).map((_, i) => ({ id: `log-${i+1}`, ts: Date.now() - i * 3600 * 1000, source: `src-${i%4}`, severity: ['Low','Medium','High','Critical'][i%4], message: `Sample log message ${i+1}`}));
-const mockAlerts = Array.from({ length: 8 }).map((_, i) => ({ id: `alert-${i+1}`, ts: Date.now() - i * 7200 * 1000, severity: ['Low','Medium','High','Critical'][i%4], title: `Alert ${i+1}`}));
+import { MdAssessment, MdHistory, MdFileDownload, MdAdd } from 'react-icons/md';
+import { reportsAPI } from '../services/api';
 
 const Reports = () => {
-  const [selectedLogs, setSelectedLogs] = useState(new Set());
-  const [selectedAlerts, setSelectedAlerts] = useState(new Set());
+  const [reports, setReports] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [title, setTitle] = useState('');
   const [timeRange, setTimeRange] = useState('24h');
-  const [severity, setSeverity] = useState('all');
-  const [analystNotes, setAnalystNotes] = useState('');
+  const toast = useToast();
 
-  useEffect(() => {}, []);
+  useEffect(() => {
+    fetchReports();
+  }, []);
 
-  const toggleSet = (set, id, setter) => {
-    const copy = new Set(set);
-    if (copy.has(id)) copy.delete(id); else copy.add(id);
-    setter(copy);
+  const fetchReports = async () => {
+    setIsLoading(true);
+    try {
+      const res = await reportsAPI.list();
+      setReports(res.data || []);
+    } catch (err) {
+      toast({
+        title: 'Error fetching reports',
+        status: 'error',
+        duration: 3000,
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const buildReport = () => {
-    const logs = mockLogs.filter(l => selectedLogs.has(l.id));
-    const alerts = mockAlerts.filter(a => selectedAlerts.has(a.id));
-    return {
-      meta: { generatedAt: new Date().toISOString(), timeRange, severity, analystNotes },
-      logs,
-      alerts,
-    };
+  const handleGenerate = async () => {
+    if (!title) {
+      toast({ title: 'Please enter a report title', status: 'warning' });
+      return;
+    }
+    setIsGenerating(true);
+    try {
+      await reportsAPI.generate({ title, timeRange });
+      toast({ title: 'Report generated successfully', status: 'success' });
+      setTitle('');
+      fetchReports();
+    } catch (err) {
+      toast({ title: 'Failed to generate report', status: 'error' });
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
-  const exportJSON = () => {
-    const data = buildReport();
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `report-${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const exportHTML = () => {
-    const data = buildReport();
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Report</title><style>body{background:#0a0a0a;color:#e2e8f0;font-family:Inter,Arial;padding:20px}pre{background:#071015;padding:12px;border-radius:6px;}</style></head><body><h1>AutoSecOops Report</h1><pre>${JSON.stringify(data,null,2)}</pre></body></html>`;
-    const w = window.open('', '_blank');
-    if (w) {
-      w.document.write(html);
-      w.document.close();
+  const downloadReportData = async (reportId, title) => {
+    try {
+      const res = await reportsAPI.getData(reportId);
+      const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SIEM-Report-${title.replace(/\s+/g, '-')}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      toast({ title: 'Failed to download data', status: 'error' });
     }
   };
 
   return (
-    <VStack align="stretch" spacing={4}>
-      <Card bg="gray.800" borderColor="gray.700">
+    <VStack align="stretch" spacing={6}>
+      <HStack justify="space-between">
+        <VStack align="flex-start" spacing={0}>
+          <Text fontSize="2xl" fontWeight="bold">Security Reports</Text>
+          <Text color="gray.400">Generate and manage your SIEM data reports.</Text>
+        </VStack>
+      </HStack>
+
+      <SimpleGrid columns={{ base: 1, md: 2 }} spacing={6}>
+        {/* NEW REPORT FORM */}
+        <Card bg="gray.800" borderColor="gray.700" border="1px solid">
+          <CardBody>
+            <VStack align="stretch" spacing={4}>
+              <HStack>
+                <Icon as={MdAdd} color="brand.500" />
+                <Text fontWeight="bold">Generate New Report</Text>
+              </HStack>
+              <Box>
+                <Text fontSize="xs" color="gray.400" mb={2}>Report Title</Text>
+                <Input 
+                  placeholder="e.g. Weekly Security Audit" 
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  bg="gray.700"
+                  borderColor="gray.600"
+                />
+              </Box>
+              <Box>
+                <Text fontSize="xs" color="gray.400" mb={2}>Time Range</Text>
+                <Select value={timeRange} onChange={(e) => setTimeRange(e.target.value)} bg="gray.700" borderColor="gray.600">
+                  <option value="1h">Last 1 Hour</option>
+                  <option value="24h">Last 24 Hours</option>
+                  <option value="7d">Last 7 Days</option>
+                  <option value="30d">Last 30 Days</option>
+                </Select>
+              </Box>
+              <Button 
+                colorScheme="blue" 
+                leftIcon={isGenerating ? <Spinner size="sm" /> : <MdAssessment />}
+                onClick={handleGenerate}
+                isDisabled={isGenerating}
+              >
+                {isGenerating ? 'Generating...' : 'Generate Report'}
+              </Button>
+            </VStack>
+          </CardBody>
+        </Card>
+
+        {/* QUICK STATS / INFO */}
+        <Card bg="gray.800" borderColor="gray.700" border="1px solid">
+          <CardBody>
+             <VStack align="stretch" spacing={4}>
+                <HStack>
+                  <Icon as={MdAssessment} color="brand.500" />
+                  <Text fontWeight="bold">Report Capabilities</Text>
+                </HStack>
+                <Text fontSize="sm" color="gray.300">
+                  Reports will aggregate real-time data from your dashboard including:
+                </Text>
+                <VStack align="flex-start" fontSize="xs" color="gray.400" spacing={1}>
+                  <Text>• Total Ingested Logs</Text>
+                  <Text>• Triggered Security Alerts</Text>
+                  <Text>• Critical Vulnerability Counts</Text>
+                  <Text>• Source Attribution (Multiple PCs)</Text>
+                </VStack>
+                <Divider borderColor="gray.700" />
+                <Text fontSize="xs" color="yellow.400">
+                  Note: Reports are snapshots of the current database state.
+                </Text>
+             </VStack>
+          </CardBody>
+        </Card>
+      </SimpleGrid>
+
+      {/* REPORT HISTORY */}
+      <Card bg="gray.800" borderColor="gray.700" border="1px solid">
         <CardBody>
-          <HStack spacing={4} align="flex-start">
-            <VStack align="flex-start">
-              <Text fontWeight="bold">Generate Report</Text>
-              <Text fontSize="sm" color="gray.400">Select items to include and export as JSON or HTML.</Text>
-              <HStack>
-                <Select value={timeRange} onChange={e=>setTimeRange(e.target.value)}>
-                  <option value="1h">Last 1 hour</option>
-                  <option value="24h">Last 24 hours</option>
-                  <option value="7d">Last 7 days</option>
-                </Select>
-                <Select value={severity} onChange={e=>setSeverity(e.target.value)}>
-                  <option value="all">All severities</option>
-                  <option value="Critical">Critical</option>
-                  <option value="High">High</option>
-                  <option value="Medium">Medium</option>
-                  <option value="Low">Low</option>
-                </Select>
-              </HStack>
-              <Input placeholder="Analyst notes" value={analystNotes} onChange={e=>setAnalystNotes(e.target.value)} />
-              <HStack>
-                <Button colorScheme="blue" onClick={exportJSON}>Export JSON</Button>
-                <Button variant="ghost" onClick={exportHTML}>Export HTML</Button>
-              </HStack>
-            </VStack>
+          <VStack align="stretch" spacing={4}>
+            <HStack>
+              <Icon as={MdHistory} color="brand.500" />
+              <Text fontWeight="bold">Report History</Text>
+            </HStack>
 
-            <VStack align="flex-start" spacing={3}>
-              <Text fontWeight="600">Logs</Text>
-              {mockLogs.map(l => (
-                <HStack key={l.id} spacing={3} w="full" justify="space-between">
-                  <Checkbox isChecked={selectedLogs.has(l.id)} onChange={()=>toggleSet(selectedLogs, l.id, setSelectedLogs)}>{l.id}</Checkbox>
-                  <Text fontSize="sm" color="gray.300">{l.source} • {new Date(l.ts).toLocaleString()}</Text>
-                </HStack>
-              ))}
-            </VStack>
-
-            <VStack align="flex-start" spacing={3}>
-              <Text fontWeight="600">Alerts</Text>
-              {mockAlerts.map(a => (
-                <HStack key={a.id} spacing={3} w="full" justify="space-between">
-                  <Checkbox isChecked={selectedAlerts.has(a.id)} onChange={()=>toggleSet(selectedAlerts, a.id, setSelectedAlerts)}>{a.id}</Checkbox>
-                  <Text fontSize="sm" color="gray.300">{a.title}</Text>
-                </HStack>
-              ))}
-            </VStack>
-          </HStack>
+            {isLoading ? (
+              <Flex justify="center" py={10}><Spinner color="brand.500" /></Flex>
+            ) : reports.length > 0 ? (
+              <Box overflowX="auto">
+                <Table size="sm">
+                  <Thead>
+                    <Tr borderBottom="1px solid" borderColor="gray.700">
+                      <Th color="gray.400">Title</Th>
+                      <Th color="gray.400">Time Range</Th>
+                      <Th color="gray.400">Stats</Th>
+                      <Th color="gray.400">Generated At</Th>
+                      <Th color="gray.400" isNumeric>Actions</Th>
+                    </Tr>
+                  </Thead>
+                  <Tbody>
+                    {reports.map((report) => (
+                      <Tr key={report._id} borderBottom="1px solid" borderColor="gray.700" _hover={{ bg: 'gray.700' }}>
+                        <Td fontWeight="500">{report.title}</Td>
+                        <Td><Badge size="sm">{report.timeRange}</Badge></Td>
+                        <Td fontSize="xs">
+                          <HStack spacing={2}>
+                            <Text>{report.stats.logCount} Logs</Text>
+                            <Text color="red.400">{report.stats.alertCount} Alerts</Text>
+                          </HStack>
+                        </Td>
+                        <Td fontSize="xs" color="gray.400">{new Date(report.createdAt).toLocaleString()}</Td>
+                        <Td isNumeric>
+                          <Button 
+                            size="xs" 
+                            variant="ghost" 
+                            leftIcon={<MdFileDownload />} 
+                            onClick={() => downloadReportData(report._id, report.title)}
+                            colorScheme="blue"
+                          >
+                            JSON Data
+                          </Button>
+                        </Td>
+                      </Tr>
+                    ))}
+                  </Tbody>
+                </Table>
+              </Box>
+            ) : (
+              <Text textAlign="center" py={10} color="gray.500">No reports generated yet.</Text>
+            )}
+          </VStack>
         </CardBody>
       </Card>
     </VStack>
   );
 };
+
+// Internal SimpleGrid because Chakra's one is sometimes finicky in imports
+const SimpleGrid = ({ children, columns, spacing }) => (
+  <Box display="grid" gridTemplateColumns={{ base: '1fr', md: `repeat(${columns.md}, 1fr)` }} gap={spacing}>
+    {children}
+  </Box>
+);
 
 export default Reports;

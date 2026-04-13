@@ -136,8 +136,7 @@ Edit `src/components/Layout/Sidebar.js`:
 ---
 
 ## 📊 API Endpoints (Mock Server)
-
-```
+ff
 GET  /api/dashboard/summary
 GET  /api/dashboard/log-volume
 GET  /api/dashboard/top-sources

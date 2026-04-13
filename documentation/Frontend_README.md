@@ -76,6 +76,44 @@ A comprehensive Security Information and Event Management (SIEM) dashboard built
 - **HTTP Client**: Axios for API integration
 - **Animation**: Framer Motion (via Chakra UI)
 
+## 🧩 Backend (Express + MongoDB)
+
+The project includes a real backend in [`../services/`](../services/) with:
+- JWT auth (stored in **HttpOnly cookie**)
+- Role-based access control (RBAC)
+- Multi-tenant isolation via `company_id`
+- Log ingestion via `.bat` → `POST /api/logs` with `api_key` in JSON body
+- Admin-only `.bat` download: `GET /api/companies/me/ingestion-bat`
+
+### Backend environment variables
+
+Create a `.env` file inside `services/`:
+
+```env
+MONGODB_URI=mongodb://127.0.0.1:27017/siem_dashboard
+JWT_SECRET=change-me-super-secret
+JWT_EXPIRES_IN=7d
+
+# base64(32 bytes). Example generation:
+# node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+INGESTION_KEY_ENC_SECRET=PASTE_BASE64_32_BYTES_HERE
+
+# Used in the downloaded .bat to build the API URL
+PUBLIC_API_BASE_URL=http://localhost:3001/api
+```
+
+### Run backend + frontend together
+
+```bash
+npm run dev
+```
+
+This runs:
+- frontend on `http://localhost:3000`
+- backend on `http://localhost:3001`
+
+The frontend uses CRA proxy, so API calls go to `/api/*` and cookies work in dev.
+
 ## 📁 Project Structure
 
 ```

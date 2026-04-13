@@ -16,6 +16,7 @@ import {
   DrawerCloseButton,
 } from '@chakra-ui/react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../auth/AuthContext';
 import {
   MdDashboard,
   MdArticle,
@@ -37,6 +38,7 @@ const Sidebar = () => {
   const navigate = useNavigate();
   const { isOpen, onOpen, onClose } = useDisclosure();
   const [isMobile, setIsMobile] = React.useState(window.innerWidth < 768);
+  const { user } = useAuth();
 
   React.useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 768);
@@ -55,7 +57,11 @@ const Sidebar = () => {
     { label: 'Support', path: '/support', icon: MdHelp },
     { label: 'Settings', path: '/settings', icon: MdSettings },
     { label: 'Admin Settings', path: '/admin-settings', icon: MdAdminPanelSettings },
-  ];
+    { label: 'Rule Engine', path: '/rules', icon: MdSecurity },
+  ].filter((item) => {
+    if (item.path === '/admin-settings') return user?.role?.roleKey === 'admin';
+    return true;
+  });
 
   const NavItem = ({ item, onNavClick }) => {
     const isActive = location.pathname === item.path;

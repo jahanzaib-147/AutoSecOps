@@ -19,7 +19,7 @@ import {
   SimpleGrid,
 } from '@chakra-ui/react';
 import { MdSend, MdSmartToy, MdPerson, MdLightbulb, MdRefresh } from 'react-icons/md';
-import mockAIData from '../data/mockAIData.json';
+import { askAiAPI } from '../services/api';
 
 const AskAI = () => {
   const [messages, setMessages] = useState([
@@ -51,20 +51,6 @@ const AskAI = () => {
     'How to export reports?',
   ];
 
-  const getAIResponse = (userMessage) => {
-    const message = userMessage.toLowerCase();
-    
-    // Check against mock AI data
-    for (const [key, data] of Object.entries(mockAIData.aiResponses)) {
-      if (data.keywords.some(keyword => message.includes(keyword))) {
-        return data.response;
-      }
-    }
-    
-    // Default response for unmatched queries
-    return 'I understand you\'re asking about that topic. While I don\'t have a specific answer right now, I recommend checking our Support section for detailed documentation, or you can contact our support team for personalized assistance. Is there anything else about dashboards, alerts, or database connections I can help with?';
-  };
-
   const handleSendMessage = async () => {
     if (!inputMessage.trim()) return;
 
@@ -79,18 +65,29 @@ const AskAI = () => {
     setInputMessage('');
     setIsTyping(true);
 
-    // Simulate AI thinking time
-    setTimeout(() => {
+    try {
+      const res = await askAiAPI.runMl({ input: { message: inputMessage } });
+      const content =
+        res?.data?.output?.summary ||
+        JSON.stringify(res?.data?.output || { message: 'No response' }, null, 2);
       const aiResponse = {
         id: Date.now() + 1,
         type: 'ai',
-        content: getAIResponse(inputMessage),
+        content,
         timestamp: new Date(),
       };
-      
       setMessages(prev => [...prev, aiResponse]);
+    } catch (err) {
+      const aiResponse = {
+        id: Date.now() + 1,
+        type: 'ai',
+        content: err?.response?.data?.message || err.message || 'Failed to contact AI service',
+        timestamp: new Date(),
+      };
+      setMessages(prev => [...prev, aiResponse]);
+    } finally {
       setIsTyping(false);
-    }, 1500);
+    }
   };
 
   const handleQuickQuestion = (question) => {

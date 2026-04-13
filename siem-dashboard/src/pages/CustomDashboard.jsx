@@ -65,6 +65,7 @@ import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContaine
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 import '../styles/dashboard.css';
+import { dashboardsAPI, kpisAPI, queryAPI } from '../services/api';
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
 
@@ -88,7 +89,16 @@ const CustomDashboard = () => {
   const [layouts, setLayouts] = useState({});
   const [selectedWidget, setSelectedWidget] = useState(null);
   const [customQuery, setCustomQuery] = useState('');
+  const [queryCollection, setQueryCollection] = useState('alerts');
   const [queryResults, setQueryResults] = useState([]);
+  const [availableKPIs, setAvailableKPIs] = useState([
+    { id: 'total_alerts', name: 'Total Alerts', field: 'alerts.count', aggregation: 'sum' },
+    { id: 'critical_alerts', name: 'Critical Alerts', field: 'alerts.severity', aggregation: 'count', filter: 'severity=critical' },
+    { id: 'log_volume', name: 'Log Volume', field: 'logs.volume', aggregation: 'sum' },
+    { id: 'unique_sources', name: 'Unique Sources', field: 'logs.source_ip', aggregation: 'distinct' },
+    { id: 'threat_count', name: 'Threat Detections', field: 'threats.count', aggregation: 'sum' },
+    { id: 'active_users', name: 'Active Users', field: 'users.active', aggregation: 'avg' },
+  ]);
 
   const [newWidget, setNewWidget] = useState({
     type: 'kpi',
@@ -134,14 +144,40 @@ const CustomDashboard = () => {
     })),
   };
 
-  const availableKPIs = [
-    { id: 'total_alerts', name: 'Total Alerts', field: 'alerts.count', aggregation: 'sum' },
-    { id: 'critical_alerts', name: 'Critical Alerts', field: 'alerts.severity', aggregation: 'count', filter: 'severity=critical' },
-    { id: 'log_volume', name: 'Log Volume', field: 'logs.volume', aggregation: 'sum' },
-    { id: 'unique_sources', name: 'Unique Sources', field: 'logs.source_ip', aggregation: 'distinct' },
-    { id: 'threat_count', name: 'Threat Detections', field: 'threats.count', aggregation: 'sum' },
-    { id: 'active_users', name: 'Active Users', field: 'users.active', aggregation: 'avg' },
-  ];
+  React.useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [dashRes, kpiRes] = await Promise.all([dashboardsAPI.list(), kpisAPI.list()]);
+        if (cancelled) return;
+        const serverDashboards = dashRes?.data?.items || [];
+        if (serverDashboards.length > 0) {
+          setDashboards(serverDashboards);
+          setCurrentDashboard(serverDashboards[0]);
+        }
+        const serverKpis = kpiRes?.data?.items || [];
+        if (serverKpis.length > 0) {
+          setAvailableKPIs((prev) => {
+            const merged = [...prev];
+            for (const k of serverKpis) {
+              merged.push({
+                id: k._id,
+                name: k.name,
+                field: k.field,
+                aggregation: k.aggregation,
+              });
+            }
+            return merged;
+          });
+        }
+      } catch (e) {
+        // Keep defaults
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const chartTypes = [
     { value: 'kpi', label: 'KPI Card', icon: MdDataUsage },
@@ -429,16 +465,32 @@ const CustomDashboard = () => {
       savedAt: new Date().toISOString(),
     };
 
-    // Simulate saving to localStorage
-    localStorage.setItem(`dashboard_${currentDashboard.id}`, JSON.stringify(dashboardConfig));
+    (async () => {
+      try {
+        await dashboardsAPI.create({
+          name: dashboardConfig.name,
+          description: dashboardConfig.description,
+          widgets: dashboardConfig.widgets,
+          layout: dashboardConfig.layouts,
+        });
+        toast({
+          title: 'Dashboard saved',
+          description: 'Saved to backend',
+          status: 'success',
+          duration: 3000,
+          isClosable: true,
+        });
+      } catch (e) {
+        toast({
+          title: 'Save failed',
+          description: e?.response?.data?.message || e.message || 'Unable to save dashboard',
+          status: 'error',
+          duration: 3000,
+          isClosable: true,
+        });
+      }
+    })();
 
-    toast({
-      title: 'Dashboard saved',
-      description: 'Your dashboard configuration has been saved',
-      status: 'success',
-      duration: 3000,
-      isClosable: true,
-    });
   };
 
   const handleExportDashboard = () => {
@@ -467,18 +519,30 @@ const CustomDashboard = () => {
     });
   };
 
-  const executeCustomQuery = () => {
-    // Simulate query execution
-    const mockResults = mockData.alerts.slice(0, 3);
-    setQueryResults(mockResults);
-    
-    toast({
-      title: 'Query executed',
-      description: `Found ${mockResults.length} results`,
-      status: 'success',
-      duration: 2000,
-      isClosable: true,
-    });
+  const executeCustomQuery = async () => {
+    try {
+      const pipeline = JSON.parse(customQuery || '[]');
+      if (!Array.isArray(pipeline)) throw new Error("Query must be an array of aggregation stages");
+      
+      const res = await queryAPI.aggregate({ collection: queryCollection, pipeline });
+      setQueryResults(res.data.data || []);
+      
+      toast({
+        title: 'Query executed',
+        description: `Found ${res.data.data?.length || 0} results`,
+        status: 'success',
+        duration: 2000,
+        isClosable: true,
+      });
+    } catch (e) {
+      toast({
+        title: 'Query failed',
+        description: e?.response?.data?.error || e.message || 'Invalid JSON format or server error',
+        status: 'error',
+        duration: 4000,
+        isClosable: true,
+      });
+    }
   };
 
   return (
@@ -821,6 +885,34 @@ const CustomDashboard = () => {
                       _active={{ bg: 'green.800' }}
                       size="md"
                       w="full"
+                      onClick={async () => {
+                        try {
+                          const res = await kpisAPI.create({
+                            name: newKPI.name,
+                            description: newKPI.description,
+                            field: newKPI.field,
+                            aggregation: newKPI.aggregation,
+                            filters: newKPI.filters || [],
+                            groupBy: newKPI.groupBy || '',
+                          });
+                          const created = res?.data?.kpi;
+                          if (created?._id) {
+                            setAvailableKPIs((prev) => [
+                              ...prev,
+                              { id: created._id, name: created.name, field: created.field, aggregation: created.aggregation },
+                            ]);
+                          }
+                          toast({ title: 'KPI created', status: 'success', duration: 2000, isClosable: true });
+                        } catch (e) {
+                          toast({
+                            title: 'Failed to create KPI',
+                            description: e?.response?.data?.message || e.message || 'Error',
+                            status: 'error',
+                            duration: 3000,
+                            isClosable: true,
+                          });
+                        }
+                      }}
                     >
                       Create Custom KPI
                     </Button>
@@ -881,13 +973,24 @@ const CustomDashboard = () => {
           <DrawerBody>
             <VStack spacing={4} align="stretch">
               <FormControl>
-                <FormLabel fontSize="sm" color="gray.300">SQL-like Query</FormLabel>
+                <FormLabel fontSize="sm" color="gray.300">Target Collection</FormLabel>
+                <Select
+                  value={queryCollection}
+                  onChange={(e) => setQueryCollection(e.target.value)}
+                  bg="gray.900"
+                  borderColor="gray.600"
+                  color="gray.100"
+                  mb={4}
+                >
+                  <option value="alerts">Alerts</option>
+                  <option value="logs">Logs</option>
+                </Select>
+              </FormControl>
+
+              <FormControl>
+                <FormLabel fontSize="sm" color="gray.300">MongoDB Aggregation Pipeline (JSON)</FormLabel>
                 <Textarea
-                  placeholder={`SELECT severity, COUNT(*) as count 
-FROM alerts 
-WHERE timestamp > '2024-01-01' 
-GROUP BY severity 
-ORDER BY count DESC`}
+                  placeholder={`[\n  { "$group": { "_id": "$severity", "count": { "$sum": 1 } } },\n  { "$sort": { "count": -1 } }\n]`}
                   value={customQuery}
                   onChange={(e) => setCustomQuery(e.target.value)}
                   bg="gray.900"

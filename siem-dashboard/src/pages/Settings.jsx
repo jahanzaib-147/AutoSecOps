@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Box,
   Card,
@@ -16,6 +16,8 @@ import {
   useToast,
   SimpleGrid,
   Icon,
+  Spinner,
+  Flex,
 } from '@chakra-ui/react';
 import {
   MdSettings,
@@ -23,7 +25,9 @@ import {
   MdLock,
   MdPalette,
   MdApi,
+  MdSave,
 } from 'react-icons/md';
+import { settingsAPI } from '../services/api';
 
 const SettingSection = ({ title, description, icon, children }) => {
   return (
@@ -50,125 +54,78 @@ const SettingSection = ({ title, description, icon, children }) => {
 };
 
 const Settings = () => {
-  const [settings, setSettings] = useState({
-    // General
-    timeZone: 'UTC',
-    dateFormat: 'YYYY-MM-DD',
-    itemsPerPage: '10',
-
-    // Notifications
-    emailAlerts: true,
-    criticialOnly: false,
-    dailyDigest: true,
-    notificationEmail: 'admin@example.com',
-
-    // Security
-    sessionTimeout: '30',
-    requireMFA: false,
-    apiKeyRotation: '90',
-
-    // Appearance
-    theme: 'dark',
-    compactMode: false,
-
-    // API
-    apiBaseUrl: 'http://localhost:3001/api',
-    apiTimeout: '10',
-  });
-
+  const [settings, setSettings] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
   const toast = useToast();
 
-  const handleSettingChange = (key, value) => {
-    setSettings({ ...settings, [key]: value });
+  useEffect(() => {
+    fetchSettings();
+  }, []);
+
+  const fetchSettings = async () => {
+    setIsLoading(true);
+    try {
+      const res = await settingsAPI.get();
+      setSettings(res.data);
+    } catch (err) {
+      toast({
+        title: 'Error loading settings',
+        status: 'error',
+        duration: 3000,
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const handleSave = () => {
-    toast({
-      title: 'Settings saved',
-      description: 'Your settings have been updated successfully.',
-      status: 'success',
-      duration: 3000,
-      isClosable: true,
+  const handleSettingChange = (section, key, value) => {
+    setSettings({
+      ...settings,
+      [section]: {
+        ...settings[section],
+        [key]: value
+      }
     });
   };
 
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      await settingsAPI.update(settings);
+      toast({
+        title: 'Settings saved',
+        description: 'Successfully updated in database.',
+        status: 'success',
+        duration: 3000,
+      });
+    } catch (err) {
+      toast({
+        title: 'Failed to save settings',
+        status: 'error',
+        duration: 3000,
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  if (isLoading || !settings) {
+    return (
+      <Flex h="400px" justify="center" align="center">
+        <Spinner size="xl" color="brand.500" />
+      </Flex>
+    );
+  }
+
   return (
     <VStack align="stretch" spacing={6}>
-      {/* General Settings */}
-      <SettingSection
-        title="General Settings"
-        description="Configure basic application preferences"
-        icon={MdSettings}
-      >
-        <SimpleGrid columns={{ base: 1, md: 3 }} spacing={4} w="100%">
-          <FormControl>
-            <FormLabel fontSize="xs" fontWeight="600">
-              Timezone
-            </FormLabel>
-            <Select
-              value={settings.timeZone}
-              onChange={(e) => handleSettingChange('timeZone', e.target.value)}
-              bg="gray.700"
-              border="1px solid"
-              borderColor="gray.600"
-              fontSize="sm"
-            >
-              <option>UTC</option>
-              <option>EST</option>
-              <option>CST</option>
-              <option>MST</option>
-              <option>PST</option>
-              <option>GMT</option>
-              <option>IST</option>
-              <option>JST</option>
-              <option>AEST</option>
-            </Select>
-          </FormControl>
-
-          <FormControl>
-            <FormLabel fontSize="xs" fontWeight="600">
-              Date Format
-            </FormLabel>
-            <Select
-              value={settings.dateFormat}
-              onChange={(e) =>
-                handleSettingChange('dateFormat', e.target.value)
-              }
-              bg="gray.700"
-              border="1px solid"
-              borderColor="gray.600"
-              fontSize="sm"
-            >
-              <option>YYYY-MM-DD</option>
-              <option>MM/DD/YYYY</option>
-              <option>DD-MM-YYYY</option>
-              <option>DD.MM.YYYY</option>
-            </Select>
-          </FormControl>
-
-          <FormControl>
-            <FormLabel fontSize="xs" fontWeight="600">
-              Items per Page
-            </FormLabel>
-            <Select
-              value={settings.itemsPerPage}
-              onChange={(e) =>
-                handleSettingChange('itemsPerPage', e.target.value)
-              }
-              bg="gray.700"
-              border="1px solid"
-              borderColor="gray.600"
-              fontSize="sm"
-            >
-              <option>5</option>
-              <option>10</option>
-              <option>25</option>
-              <option>50</option>
-              <option>100</option>
-            </Select>
-          </FormControl>
-        </SimpleGrid>
-      </SettingSection>
+       <HStack justify="space-between">
+        <VStack align="flex-start" spacing={0}>
+          <Text fontSize="2xl" fontWeight="bold">Account Settings</Text>
+          <Text color="gray.400">Configure your SIEM preferences and notifications.</Text>
+        </VStack>
+      </HStack>
 
       {/* Notification Settings */}
       <SettingSection
@@ -183,13 +140,13 @@ const Settings = () => {
                 Email Alerts
               </Text>
               <Text fontSize="xs" color="gray.400">
-                Receive alerts via email
+                Receive alerts via email (System-wide)
               </Text>
             </VStack>
             <Switch
-              isChecked={settings.emailAlerts}
+              isChecked={settings.notifications.emailEnabled}
               onChange={(e) =>
-                handleSettingChange('emailAlerts', e.target.checked)
+                handleSettingChange('notifications', 'emailEnabled', e.target.checked)
               }
               colorScheme="blue"
             />
@@ -198,64 +155,44 @@ const Settings = () => {
           <HStack justify="space-between">
             <VStack align="flex-start" spacing={0}>
               <Text fontWeight="600" fontSize="sm">
-                Critical Only
+                Critical Severity Only
               </Text>
               <Text fontSize="xs" color="gray.400">
-                Only email critical severity alerts
+                Only notify for critical severity logs
               </Text>
             </VStack>
             <Switch
-              isChecked={settings.criticialOnly}
+              isChecked={settings.notifications.criticalOnly}
               onChange={(e) =>
-                handleSettingChange('criticialOnly', e.target.checked)
+                handleSettingChange('notifications', 'criticalOnly', e.target.checked)
               }
               colorScheme="blue"
-              isDisabled={!settings.emailAlerts}
             />
           </HStack>
 
-          <HStack justify="space-between">
-            <VStack align="flex-start" spacing={0}>
-              <Text fontWeight="600" fontSize="sm">
-                Daily Digest
-              </Text>
-              <Text fontSize="xs" color="gray.400">
-                Receive daily summary email
-              </Text>
-            </VStack>
-            <Switch
-              isChecked={settings.dailyDigest}
-              onChange={(e) =>
-                handleSettingChange('dailyDigest', e.target.checked)
-              }
-              colorScheme="blue"
-              isDisabled={!settings.emailAlerts}
-            />
-          </HStack>
-
-          <FormControl isDisabled={!settings.emailAlerts}>
+          <FormControl>
             <FormLabel fontSize="xs" fontWeight="600">
-              Notification Email
+              Digest Frequency
             </FormLabel>
-            <Input
-              value={settings.notificationEmail}
-              onChange={(e) =>
-                handleSettingChange('notificationEmail', e.target.value)
-              }
+            <Select
+              value={settings.notifications.digestFrequency}
+              onChange={(e) => handleSettingChange('notifications', 'digestFrequency', e.target.value)}
               bg="gray.700"
-              border="1px solid"
               borderColor="gray.600"
               fontSize="sm"
-              type="email"
-            />
+            >
+              <option value="none">None</option>
+              <option value="daily">Daily Summary</option>
+              <option value="weekly">Weekly Summary</option>
+            </Select>
           </FormControl>
         </VStack>
       </SettingSection>
 
       {/* Security Settings */}
       <SettingSection
-        title="Security"
-        description="Configure security and access control settings"
+        title="Security & Retention"
+        description="Configure access control and data lifecycle"
         icon={MdLock}
       >
         <VStack align="stretch" spacing={4} w="100%">
@@ -266,31 +203,27 @@ const Settings = () => {
               </FormLabel>
               <Input
                 type="number"
-                value={settings.sessionTimeout}
+                value={settings.security.sessionTimeout}
                 onChange={(e) =>
-                  handleSettingChange('sessionTimeout', e.target.value)
+                  handleSettingChange('security', 'sessionTimeout', parseInt(e.target.value))
                 }
                 bg="gray.700"
-                border="1px solid"
                 borderColor="gray.600"
-                fontSize="sm"
               />
             </FormControl>
 
             <FormControl>
               <FormLabel fontSize="xs" fontWeight="600">
-                API Key Rotation (days)
+                Log Retention (days)
               </FormLabel>
               <Input
                 type="number"
-                value={settings.apiKeyRotation}
+                value={settings.retention.logDays}
                 onChange={(e) =>
-                  handleSettingChange('apiKeyRotation', e.target.value)
+                  handleSettingChange('retention', 'logDays', parseInt(e.target.value))
                 }
                 bg="gray.700"
-                border="1px solid"
                 borderColor="gray.600"
-                fontSize="sm"
               />
             </FormControl>
           </SimpleGrid>
@@ -298,70 +231,16 @@ const Settings = () => {
           <HStack justify="space-between">
             <VStack align="flex-start" spacing={0}>
               <Text fontWeight="600" fontSize="sm">
-                Multi-Factor Authentication
+                Require MFA
               </Text>
               <Text fontSize="xs" color="gray.400">
-                Require MFA for all users
+                Force multi-factor authentication for all users
               </Text>
             </VStack>
             <Switch
-              isChecked={settings.requireMFA}
+              isChecked={settings.security.mfaRequired}
               onChange={(e) =>
-                handleSettingChange('requireMFA', e.target.checked)
-              }
-              colorScheme="blue"
-            />
-          </HStack>
-
-          <Button
-            variant="outline"
-            size="sm"
-            w="fit-content"
-            colorScheme="blue"
-          >
-            Change Password
-          </Button>
-        </VStack>
-      </SettingSection>
-
-      {/* Appearance Settings */}
-      <SettingSection
-        title="Appearance"
-        description="Customize the look and feel of the dashboard"
-        icon={MdPalette}
-      >
-        <VStack align="stretch" spacing={4} w="100%">
-          <FormControl>
-            <FormLabel fontSize="xs" fontWeight="600">
-              Theme
-            </FormLabel>
-            <Select
-              value={settings.theme}
-              onChange={(e) => handleSettingChange('theme', e.target.value)}
-              bg="gray.700"
-              border="1px solid"
-              borderColor="gray.600"
-              fontSize="sm"
-            >
-              <option>dark</option>
-              <option>light</option>
-              <option>system</option>
-            </Select>
-          </FormControl>
-
-          <HStack justify="space-between">
-            <VStack align="flex-start" spacing={0}>
-              <Text fontWeight="600" fontSize="sm">
-                Compact Mode
-              </Text>
-              <Text fontSize="xs" color="gray.400">
-                Reduce spacing and padding
-              </Text>
-            </VStack>
-            <Switch
-              isChecked={settings.compactMode}
-              onChange={(e) =>
-                handleSettingChange('compactMode', e.target.checked)
+                handleSettingChange('security', 'mfaRequired', e.target.checked)
               }
               colorScheme="blue"
             />
@@ -369,67 +248,27 @@ const Settings = () => {
         </VStack>
       </SettingSection>
 
-      {/* API Settings */}
-      <SettingSection
-        title="API Configuration"
-        description="Configure API integration settings"
-        icon={MdApi}
-      >
-        <VStack align="stretch" spacing={4} w="100%">
-          <FormControl>
-            <FormLabel fontSize="xs" fontWeight="600">
-              API Base URL
-            </FormLabel>
-            <Input
-              value={settings.apiBaseUrl}
-              onChange={(e) =>
-                handleSettingChange('apiBaseUrl', e.target.value)
-              }
-              bg="gray.700"
-              border="1px solid"
-              borderColor="gray.600"
-              fontSize="sm"
-              fontFamily="mono"
-            />
-          </FormControl>
-
-          <FormControl>
-            <FormLabel fontSize="xs" fontWeight="600">
-              API Timeout (seconds)
-            </FormLabel>
-            <Input
-              type="number"
-              value={settings.apiTimeout}
-              onChange={(e) =>
-                handleSettingChange('apiTimeout', e.target.value)
-              }
-              bg="gray.700"
-              border="1px solid"
-              borderColor="gray.600"
-              fontSize="sm"
-            />
-          </FormControl>
-
-          <Box>
-            <Text fontSize="xs" fontWeight="600" mb={2}>
-              API Keys
-            </Text>
-            <Button size="sm" variant="outline" colorScheme="blue">
-              Manage API Keys
-            </Button>
-          </Box>
-        </VStack>
-      </SettingSection>
+      {/* Persistence Info */}
+      <Box p={4} bg="blue.900" borderRadius="md" border="1px solid" borderColor="blue.700">
+        <HStack>
+          <Icon as={MdApi} color="blue.200" />
+          <Text fontSize="xs" color="blue.100">
+            Real-time Sync: Settings are now persistent in the SIEM database and affect background rule processing.
+          </Text>
+        </HStack>
+      </Box>
 
       {/* Save Button */}
-      <HStack justify="flex-end" gap={3}>
-        <Button variant="ghost">Cancel</Button>
+      <HStack justify="flex-end" py={10}>
         <Button
           variant="solid"
+          colorScheme="blue"
           onClick={handleSave}
-          leftIcon={<Icon as={MdSettings} />}
+          isLoading={isSaving}
+          leftIcon={<MdSave />}
+          size="lg"
         >
-          Save Settings
+          Save Changes
         </Button>
       </HStack>
     </VStack>
