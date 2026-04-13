@@ -25,18 +25,29 @@ function generateIngestionBat({ apiBaseUrl, apiKey }) {
     `    $logs += ConvertFrom-Json -InputObject (Get-Content -Raw -Path '%LOG_FILE%'); ` +
     `  } ` +
     `  Try { ` +
-    `    $winLogs = Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3,4} -MaxEvents 20 -ErrorAction SilentlyContinue | ` +
+    `    $winLogs = Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3,4} -MaxEvents 20 -ErrorAction Stop | ` +
     `      Select-Object @{N='timestamp';E={$_.TimeCreated.ToString('yyyy-MM-ddTHH:mm:ssZ')}}, ` +
     `                    @{N='message';E={$_.Message}}, ` +
     `                    @{N='severity';E={if($_.Level -le 2){'high'}else{'medium'}}}, ` +
     `                    @{N='source';E=@{ip='127.0.0.1';hostname=$env:COMPUTERNAME}}; ` +
     `    if ($winLogs) { $logs += $winLogs; } ` +
-    `  } Catch { Write-Host '[INFO] Run as Admin for full System Log access.' } ` +
+    `  } Catch { ` +
+    `    Try { ` +
+    `      $winLogs = Get-EventLog -LogName System -Newest 20 -EntryType Error,Warning,Information -ErrorAction Stop | ` +
+    `        Select-Object @{N='timestamp';E={$_.TimeGenerated.ToString('yyyy-MM-ddTHH:mm:ssZ')}}, ` +
+    `                      @{N='message';E={$_.Message}}, ` +
+    `                      @{N='severity';E={if($_.EntryType -ne 'Information'){'high'}else{'medium'}}}, ` +
+    `                      @{N='source';E=@{ip='127.0.0.1';hostname=$env:COMPUTERNAME}}; ` +
+    `      if ($winLogs) { $logs += $winLogs; } ` +
+    `    } Catch { ` +
+    `      Write-Host '[DEBUG] Collection Failed:' $_.Exception.Message; ` +
+    `    } ` +
+    `  } ` +
     `  $payload = @{ api_key = '${apiKey}'; logs = $logs } | ConvertTo-Json -Depth 10; ` +
     `  $resp = Invoke-RestMethod -Method Post -Uri '${endpoint}' -ContentType 'application/json' -Body $payload; ` +
     `  Write-Host '[OK] Ingested' $resp.inserted 'total segments (User + System logs).'; ` +
     `} catch { ` +
-    `  Write-Host '[ERROR] Failed to send logs.' $_.Exception.Message; ` +
+    `  Write-Host '[ERROR] Global Failure.' $_.Exception.Message; ` +
     `}\" \r\n` +
     `\r\n` +
     `echo.\r\n` +
