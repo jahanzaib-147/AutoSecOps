@@ -56,9 +56,7 @@ const Logs = () => {
   }, [searchQuery, filters.source, filters.severity, filters.timeRange]);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setIsLoading(true);
+    const fetchLogs = async () => {
       try {
         const res = await logsAPI.getLogs({
           page: currentPage,
@@ -67,16 +65,21 @@ const Logs = () => {
           source: filters.source === 'all' ? '' : filters.source,
           severity: filters.severity === 'all' ? '' : filters.severity,
         });
-        if (cancelled) return;
         setLogs(res.data.data || []);
         setTotal(res.data.total || 0);
+      } catch (err) {
+        console.error('Failed to fetch logs', err);
       } finally {
-        if (!cancelled) setIsLoading(false);
+        setIsLoading(false);
       }
-    })();
-    return () => {
-      cancelled = true;
     };
+
+    fetchLogs();
+    
+    // Auto-refresh every 10 seconds
+    const interval = setInterval(fetchLogs, 10000);
+    
+    return () => clearInterval(interval);
   }, [currentPage, itemsPerPage, searchQuery, filters.source, filters.severity]);
 
   const totalPages = Math.ceil(total / itemsPerPage);

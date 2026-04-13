@@ -33,6 +33,7 @@ const DEFAULT_ROLE_DEFS = [
       'support:write',
       'askai:write',
       'alerts:read',
+      'ingestion:bat:download',
     ],
   },
   {
@@ -43,22 +44,42 @@ const DEFAULT_ROLE_DEFS = [
 ];
 
 async function ensureDefaultRoles(companyId) {
-  const existing = await Role.find({ company_id: companyId }).lean();
-  const byKey = new Set(existing.map((r) => r.roleKey));
+  const existing = await Role.find({ company_id: companyId });
+  const byKey = {};
+  existing.forEach(r => { byKey[r.roleKey] = r; });
 
-  const created = [];
+  const results = [];
   for (const def of DEFAULT_ROLE_DEFS) {
-    if (byKey.has(def.roleKey)) continue;
-    created.push(
-      await Role.create({
-        company_id: companyId,
-        roleKey: def.roleKey,
-        name: def.name,
-        permissionKeys: def.permissionKeys,
-      })
-    );
+    if (!byKey[def.roleKey]) {
+      // Create missing role
+      results.push(
+        await Role.create({
+          company_id: companyId,
+          roleKey: def.roleKey,
+          name: def.name,
+          permissionKeys: def.permissionKeys,
+        })
+      );
+    } else {
+      // Sync permissions for existing role
+      const role = byKey[def.roleKey];
+      const currentKeys = new Set(role.permissionKeys || []);
+      let changed = false;
+      
+      for (const p of def.permissionKeys) {
+        if (!currentKeys.has(p)) {
+          role.permissionKeys.push(p);
+          changed = true;
+        }
+      }
+      
+      if (changed) {
+        await role.save();
+        results.push(role);
+      }
+    }
   }
-  return created;
+  return results;
 }
 
 async function getRoleByKey(companyId, roleKey) {

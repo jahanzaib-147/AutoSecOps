@@ -252,7 +252,7 @@ const ConnectDatabase = () => {
                 </Text>
               </VStack>
 
-              {user?.role?.roleKey === 'admin' && (
+              {user?.role?.permissionKeys?.includes('ingestion:bat:download') && (
                 <Button
                   leftIcon={<MdDownload />}
                   size="sm"

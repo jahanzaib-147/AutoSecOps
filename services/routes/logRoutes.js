@@ -86,6 +86,7 @@ function logRoutes() {
 
       res.status(201).json({ success: true, inserted: inserted.length });
     } catch (err) {
+      console.error('[Log Ingestion Error]', err);
       next(err);
     }
   });
