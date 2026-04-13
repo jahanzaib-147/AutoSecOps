@@ -33,7 +33,7 @@ function generateIngestionBat({ apiBaseUrl, apiKey }) {
     `    $logs += ConvertFrom-Json -InputObject (Get-Content -Raw -Path '%LOG_FILE%'); ` +
     `  } ` +
     `  Try { ` +
-    `    $winLogs = Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3} -MaxEvents 10 -ErrorAction SilentlyContinue | ` +
+    `    $winLogs = Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3,4} -MaxEvents 20 -ErrorAction SilentlyContinue | ` +
     `      Select-Object @{N='timestamp';E={$_.TimeCreated.ToString('yyyy-MM-ddTHH:mm:ssZ')}}, ` +
     `                    @{N='message';E={$_.Message}}, ` +
     `                    @{N='severity';E={if($_.Level -le 2){'high'}else{'medium'}}}, ` +
