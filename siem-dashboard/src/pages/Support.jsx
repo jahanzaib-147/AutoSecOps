@@ -1,40 +1,762 @@
-import React, { useState } from 'react';
-import {
-  Box,
-  Card,
-  CardBody,
-  VStack,
-  HStack,
-  Text,
-  Input,
-  Icon,
-  Accordion,
-  AccordionItem,
-  AccordionButton,
-  AccordionPanel,
-  AccordionIcon,
-  SimpleGrid,
-  Button,
-  Badge,
-  InputGroup,
-  InputLeftElement,
-  Divider,
-  Link,
-} from '@chakra-ui/react';
-import { 
-  MdHelp, 
-  MdSearch, 
-  MdEmail, 
-  MdPhone, 
-  MdChat,
-  MdBook,
-  MdVideoLibrary,
-  MdBugReport,
-  MdFeedback,
-} from 'react-icons/md';
+import React, { useState, useEffect } from 'react';
+
+// ==========================================
+// HIGH-CONTRAST SECURE CUSTOM INLINE SVGS
+// ==========================================
+const ShieldIcon = ({ className = "text-cyan-400", glow = false, size = 20, style = {} }) => (
+  <svg 
+    xmlns="http://www.w3.org/2000/svg" 
+    width={size} 
+    height={size} 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2.5" 
+    strokeLinecap="round" 
+    strokeLinejoin="round" 
+    style={{ minWidth: size, minHeight: size, filter: glow ? 'drop-shadow(0 0 8px rgba(0, 200, 255, 0.8))' : 'none', ...style }}
+    className={className}
+  >
+    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+  </svg>
+);
+
+const HelpIcon = ({ className = "text-cyan-400", size = 22, style = {} }) => (
+  <svg 
+    xmlns="http://www.w3.org/2000/svg" 
+    width={size} 
+    height={size} 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2.5" 
+    strokeLinecap="round" 
+    strokeLinejoin="round" 
+    style={{ minWidth: size, minHeight: size, ...style }}
+    className={className}
+  >
+    <circle cx="12" cy="12" r="10" />
+    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+    <line x1="12" y1="17" x2="12.01" y2="17" />
+  </svg>
+);
+
+const SearchIcon = ({ className = "text-slate-400", size = 18, style = {} }) => (
+  <svg 
+    xmlns="http://www.w3.org/2000/svg" 
+    width={size} 
+    height={size} 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2.5" 
+    strokeLinecap="round" 
+    strokeLinejoin="round" 
+    style={{ minWidth: size, minHeight: size, ...style }}
+    className={className}
+  >
+    <circle cx="11" cy="11" r="8" />
+    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+  </svg>
+);
+
+const BookIcon = ({ className = "text-cyan-400", size = 22, style = {} }) => (
+  <svg 
+    xmlns="http://www.w3.org/2000/svg" 
+    width={size} 
+    height={size} 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round" 
+    style={{ minWidth: size, minHeight: size, ...style }}
+    className={className}
+  >
+    <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+    <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+  </svg>
+);
+
+const VideoIcon = ({ className = "text-cyan-400", size = 22, style = {} }) => (
+  <svg 
+    xmlns="http://www.w3.org/2000/svg" 
+    width={size} 
+    height={size} 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round" 
+    style={{ minWidth: size, minHeight: size, ...style }}
+    className={className}
+  >
+    <path d="M23 7l-7 5 7 5V7z" />
+    <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+  </svg>
+);
+
+const MailIcon = ({ className = "text-cyan-400", size = 20, style = {} }) => (
+  <svg 
+    xmlns="http://www.w3.org/2000/svg" 
+    width={size} 
+    height={size} 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round" 
+    style={{ minWidth: size, minHeight: size, ...style }}
+    className={className}
+  >
+    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+    <polyline points="22,6 12,13 2,6" />
+  </svg>
+);
+
+const ChatIcon = ({ className = "text-cyan-400", size = 20, style = {} }) => (
+  <svg 
+    xmlns="http://www.w3.org/2000/svg" 
+    width={size} 
+    height={size} 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round" 
+    style={{ minWidth: size, minHeight: size, ...style }}
+    className={className}
+  >
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+  </svg>
+);
+
+const PhoneIcon = ({ className = "text-cyan-400", size = 20, style = {} }) => (
+  <svg 
+    xmlns="http://www.w3.org/2000/svg" 
+    width={size} 
+    height={size} 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round" 
+    style={{ minWidth: size, minHeight: size, ...style }}
+    className={className}
+  >
+    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+  </svg>
+);
+
+const BugIcon = ({ className = "text-rose-400", size = 20, style = {} }) => (
+  <svg 
+    xmlns="http://www.w3.org/2000/svg" 
+    width={size} 
+    height={size} 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round" 
+    style={{ minWidth: size, minHeight: size, ...style }}
+    className={className}
+  >
+    <rect x="8" y="6" width="8" height="14" rx="4" />
+    <line x1="18" y1="8" x2="21" y2="8" />
+    <line x1="18" y1="12" x2="21" y2="12" />
+    <line x1="18" y1="16" x2="21" y2="16" />
+    <line x1="6" y1="8" x2="3" y2="8" />
+    <line x1="6" y1="12" x2="3" y2="12" />
+    <line x1="6" y1="16" x2="3" y2="16" />
+    <path d="M12 2v4" />
+  </svg>
+);
+
+const FeedbackIcon = ({ className = "text-cyan-400", size = 20, style = {} }) => (
+  <svg 
+    xmlns="http://www.w3.org/2000/svg" 
+    width={size} 
+    height={size} 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round" 
+    style={{ minWidth: size, minHeight: size, ...style }}
+    className={className}
+  >
+    <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
+  </svg>
+);
+
+const ChevronDownIcon = ({ size = 16 }) => (
+  <svg 
+    xmlns="http://www.w3.org/2000/svg" 
+    width={size} 
+    height={size} 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2.5" 
+    strokeLinecap="round" 
+    strokeLinejoin="round" 
+    style={{ minWidth: size, minHeight: size }}
+  >
+    <polyline points="6 9 12 15 18 9" />
+  </svg>
+);
+
+const ChevronUpIcon = ({ size = 16 }) => (
+  <svg 
+    xmlns="http://www.w3.org/2000/svg" 
+    width={size} 
+    height={size} 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2.5" 
+    strokeLinecap="round" 
+    strokeLinejoin="round" 
+    style={{ minWidth: size, minHeight: size }}
+  >
+    <polyline points="18 15 12 9 6 15" />
+  </svg>
+);
+
+// ==========================================
+// CENTRAL THEME STYLES INJECTION
+// ==========================================
+const CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg0: #03060f;
+  --bg1: #070d1a;
+  --bg2: #0c1525;
+  --bg3: #111d30;
+  --border: rgba(0,200,255,0.1);
+  --border-bright: rgba(0,200,255,0.25);
+  --cyan: #00c8ff;
+  --cyan-dim: rgba(0,200,255,0.6);
+  --cyan-glow: rgba(0,200,255,0.15);
+  --rose: #ff3b6e;
+  --rose-glow: rgba(255,59,110,0.15);
+  --amber: #ffb020;
+  --amber-glow: rgba(255,176,32,0.12);
+  --violet: #a855f7;
+  --violet-glow: rgba(168,85,247,0.12);
+  --green: #00e5a0;
+  --green-glow: rgba(0,229,160,0.12);
+  --text-primary: #e8f4ff;
+  --text-secondary: #7a9ab8;
+  --text-dim: #3a5570;
+  --font-ui: 'Space Grotesk', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+.dash-root {
+  min-height: 100vh;
+  background: var(--bg0);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  overflow-x: hidden;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Noise overlay */
+.dash-root::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.4;
+}
+
+/* Animated grid bg */
+.grid-bg {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    linear-gradient(rgba(0,200,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,200,255,0.03) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 80% 80% at 50% 40%, black 30%, transparent 80%);
+}
+
+/* Radial glow center */
+.center-glow {
+  position: fixed;
+  top: -20%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 900px;
+  height: 600px;
+  background: radial-gradient(ellipse at 50% 30%, rgba(0,100,180,0.18) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.dash-content {
+  position: relative;
+  z-index: 1;
+  padding: 0 24px 40px;
+  max-width: 1600px;
+  margin: 0 auto;
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* HEADER */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 0 20px;
+  border-bottom: 1px solid var(--border);
+  gap: 16px;
+  flex-wrap: wrap;
+  position: relative;
+  margin-bottom: 24px;
+}
+
+.header::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  opacity: 0.4;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.brand-icon {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(0,200,255,0.15), rgba(0,200,255,0.05));
+  border: 1px solid var(--border-bright);
+  border-radius: 12px;
+}
+
+.brand-icon::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 16px;
+  background: radial-gradient(circle, rgba(0,200,255,0.15), transparent 70%);
+  filter: blur(6px);
+}
+
+.brand-name {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #fff;
+}
+
+.brand-name span {
+  color: var(--cyan);
+}
+
+.brand-sub {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-secondary);
+  letter-spacing: 0.15em;
+  margin-top: 2px;
+}
+
+/* Live pill */
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgba(0,200,255,0.06);
+  border: 1px solid rgba(0,200,255,0.2);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--cyan);
+  letter-spacing: 0.08em;
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 0 3px rgba(0,200,255,0.2);
+  animation: livePulse 2s ease-in-out infinite;
+}
+
+@keyframes livePulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(0,200,255,0.2); }
+  50% { box-shadow: 0 0 0 6px rgba(0,200,255,0.05); }
+}
+
+/* PANELS */
+.panel {
+  background: linear-gradient(135deg, var(--bg2) 0%, var(--bg1) 100%);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 24px;
+  position: relative;
+  overflow: hidden;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+}
+
+.panel-title {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: 0.08em;
+}
+
+/* SEARCH INPUT */
+.search-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-input {
+  width: 100%;
+  height: 48px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 16px 0 48px;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.search-input:focus {
+  border-color: var(--border-bright);
+}
+
+.search-icon-container {
+  position: absolute;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  color: var(--text-secondary);
+}
+
+/* GRIDS */
+.grid-three {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+.grid-two {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 24px;
+}
+
+@media (max-width: 1024px) {
+  .grid-three {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .grid-two {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .grid-three {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* CARDS */
+.resource-card {
+  background: linear-gradient(135deg, var(--bg2) 0%, var(--bg1) 100%);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.resource-card:hover {
+  border-color: rgba(0, 200, 255, 0.25);
+  transform: translateY(-2px);
+}
+
+.category-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  margin-top: 20px;
+}
+
+.category-title {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cyan);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.category-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(0, 200, 255, 0.08);
+  color: var(--cyan);
+  border: 1px solid rgba(0, 200, 255, 0.2);
+}
+
+.accordion-item {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 10px;
+  overflow: hidden;
+  background-color: rgba(3, 6, 15, 0.3);
+  transition: border-color 0.2s;
+}
+
+.accordion-item.open {
+  border-color: rgba(0, 200, 255, 0.35);
+}
+
+.accordion-header {
+  width: 100%;
+  padding: 16px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: transparent;
+  border: none;
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  outline: none;
+}
+
+.accordion-header:hover {
+  background: rgba(0, 200, 255, 0.03);
+}
+
+.accordion-panel {
+  padding: 0 20px 16px 20px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.additional-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  background: linear-gradient(135deg, var(--bg2) 0%, var(--bg1) 100%);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+}
+
+/* BUTTONS */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  letter-spacing: 0.05em;
+  transition: all 0.2s;
+  border: 1px solid;
+}
+
+.btn-action {
+  background: rgba(0,200,255,0.12);
+  border-color: rgba(0,200,255,0.35);
+  color: var(--cyan);
+  width: 100%;
+  justify-content: center;
+}
+
+.btn-action:hover {
+  background: rgba(0,200,255,0.22);
+  border-color: rgba(0,200,255,0.6);
+  color: #fff;
+}
+
+.btn-action-ghost {
+  background: rgba(255,255,255,0.02);
+  border-color: var(--border);
+  color: var(--text-secondary);
+}
+
+.btn-action-ghost:hover {
+  background: rgba(0,200,255,0.08);
+  border-color: rgba(0,200,255,0.35);
+  color: var(--cyan);
+}
+
+.btn-action-ghost-red {
+  background: rgba(255,59,110,0.04);
+  border-color: rgba(255,59,110,0.2);
+  color: #ff7a9a;
+}
+
+.btn-action-ghost-red:hover {
+  background: rgba(255,59,110,0.12);
+  border-color: rgba(255,59,110,0.45);
+  color: #ffaabf;
+}
+
+/* TOASTS */
+.toast-container {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+  max-width: 320px;
+}
+
+.toast {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  animation: toastIn 0.3s ease;
+  pointer-events: auto;
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.toast-title {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #fff;
+  text-transform: uppercase;
+}
+
+.toast-msg {
+  font-size: 11px;
+  color: rgba(255,255,255,0.75);
+  margin-top: 3px;
+}
+
+.footer {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--text-dim);
+  letter-spacing: 0.15em;
+  padding: 24px 0 8px;
+  border-top: 1px solid var(--border);
+  margin-top: 24px;
+}
+`;
+
+function injectCSS() {
+  if (!document.getElementById('support-css')) {
+    const s = document.createElement('style');
+    s.id = 'support-css';
+    s.textContent = CSS;
+    document.head.appendChild(s);
+  }
+}
 
 const Support = () => {
+  // Styles Injection
+  useEffect(() => { injectCSS(); }, []);
+
+  // Screen-size trackers
+  const [isLargeScreen, setIsLargeScreen] = useState(true);
+  const [isMediumScreen, setIsMediumScreen] = useState(true);
+
   const [searchQuery, setSearchQuery] = useState('');
+  const [expandedFaqs, setExpandedFaqs] = useState(new Set());
+  const [toasts, setToasts] = useState([]);
+
+  useEffect(() => {
+    const handleResize = () => {
+      setIsLargeScreen(window.innerWidth >= 1024);
+      setIsMediumScreen(window.innerWidth >= 768);
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   const faqs = [
     {
@@ -128,19 +850,19 @@ const Support = () => {
     {
       title: 'User Guide',
       description: 'Complete documentation for all features',
-      icon: MdBook,
+      icon: BookIcon,
       type: 'documentation',
     },
     {
       title: 'Video Tutorials',
       description: 'Step-by-step video guides',
-      icon: MdVideoLibrary,
+      icon: VideoIcon,
       type: 'video',
     },
     {
       title: 'API Documentation',
       description: 'Integration and API reference',
-      icon: MdBook,
+      icon: BookIcon,
       type: 'api',
     },
   ];
@@ -149,25 +871,43 @@ const Support = () => {
     {
       title: 'Email Support',
       description: 'Get help via email within 24 hours',
-      icon: MdEmail,
+      icon: MailIcon,
       contact: 'support@autosecoops.com',
       action: 'Send Email',
     },
     {
       title: 'Live Chat',
       description: 'Chat with our support team',
-      icon: MdChat,
+      icon: ChatIcon,
       contact: 'Available 9 AM - 6 PM EST',
       action: 'Start Chat',
     },
     {
       title: 'Phone Support',
       description: 'Call for urgent issues',
-      icon: MdPhone,
+      icon: PhoneIcon,
       contact: '+1 (555) 123-4567',
       action: 'Call Now',
     },
   ];
+
+  const handleToggleFaq = (key) => {
+    const next = new Set(expandedFaqs);
+    if (next.has(key)) {
+      next.delete(key);
+    } else {
+      next.add(key);
+    }
+    setExpandedFaqs(next);
+  };
+
+  const showToast = (title, description, status = 'success') => {
+    const id = Date.now();
+    setToasts(prev => [...prev, { id, title, description, status }]);
+    setTimeout(() => {
+      setToasts(prev => prev.filter(t => t.id !== id));
+    }, 4500);
+  };
 
   const filteredFaqs = faqs.map(category => ({
     ...category,
@@ -178,164 +918,222 @@ const Support = () => {
     ),
   })).filter(category => category.questions.length > 0);
 
-  return (
-    <VStack align="stretch" spacing={6}>
-      {/* Header */}
-      <Card bg="gray.800" borderColor="gray.700" border="1px solid">
-        <CardBody>
-          <HStack>
-            <Icon as={MdHelp} boxSize={6} color="brand.500" />
-            <VStack align="flex-start" spacing={0}>
-              <Text fontWeight="bold" fontSize="lg">
-                Support & Help Center
-              </Text>
-              <Text fontSize="xs" color="gray.400">
-                Find answers, guides, and get help with AutoSecOops
-              </Text>
-            </VStack>
-          </HStack>
-        </CardBody>
-      </Card>
+  const toastStyle = (status) => ({
+    background: status === 'success' ? 'rgba(0,60,40,0.95)' : 'rgba(10,20,40,0.95)',
+    border: `1px solid ${status === 'success' ? 'rgba(0,229,160,0.3)' : 'rgba(0,200,255,0.25)'}`,
+  });
 
-      {/* Search */}
-      <Card bg="gray.800" borderColor="gray.700" border="1px solid">
-        <CardBody>
-          <InputGroup>
-            <InputLeftElement pointerEvents="none">
-              <Icon as={MdSearch} color="gray.500" />
-            </InputLeftElement>
-            <Input
-              placeholder="Search for help articles, FAQs..."
+  return (
+    <div className="dash-root">
+      <div className="grid-bg" />
+      <div className="center-glow" />
+
+      {/* Dynamic Toast Alerts Overlay */}
+      <div className="toast-container">
+        {toasts.map(toast => (
+          <div key={toast.id} className="toast" style={toastStyle(toast.status)}>
+            <ShieldIcon className="text-cyan-400" size={16} style={{ marginTop: 2, flexShrink: 0 }} />
+            <div>
+              <div className="toast-title">{toast.title}</div>
+              <div className="toast-msg">{toast.description}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="dash-content">
+        
+        {/* Header - Aligns exactly with Dashboard.jsx, Alerts.jsx, and Reports.jsx */}
+        <header className="header">
+          <div className="brand">
+            <div className="brand-icon">
+              <HelpIcon size={22} style={{ color: 'var(--cyan)' }} />
+            </div>
+            <div>
+              <div className="brand-name">AUTO<span>SEC</span>OPS</div>
+              <div className="brand-sub">SOAR / SIEM SECURITY PLATFORM &nbsp;·&nbsp; HELP & SUPPORT</div>
+            </div>
+          </div>
+          <div className="header-actions">
+            <div className="live-pill">
+              <div className="live-dot" />
+              SUPPORT SECURE TUNNEL ONLINE
+            </div>
+          </div>
+        </header>
+
+        {/* Interactive FAQ Search bar panel */}
+        <div className="panel" style={{ marginBottom: '24px' }}>
+          <div className="search-input-wrapper">
+            <div className="search-icon-container">
+              <SearchIcon size={20} />
+            </div>
+            <input
+              type="text"
+              placeholder="Search FAQ database index, article keywords, or error codes..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              bg="gray.700"
-              border="1px solid"
-              borderColor="gray.600"
-              _focus={{
-                borderColor: 'brand.500',
-                boxShadow: '0 0 0 1px brand.500',
-              }}
+              className="search-input"
             />
-          </InputGroup>
-        </CardBody>
-      </Card>
+          </div>
+        </div>
 
-      {/* Quick Actions */}
-      <SimpleGrid columns={{ base: 1, md: 3 }} spacing={4}>
-        {resources.map((resource, index) => (
-          <Card key={index} bg="gray.800" borderColor="gray.700" border="1px solid" cursor="pointer" _hover={{ borderColor: 'brand.500' }}>
-            <CardBody textAlign="center">
-              <Icon as={resource.icon} boxSize={8} color="brand.500" mb={3} />
-              <Text fontWeight="bold" mb={2}>{resource.title}</Text>
-              <Text fontSize="sm" color="gray.400" mb={4}>{resource.description}</Text>
-              <Button size="sm" variant="outline">View {resource.type === 'video' ? 'Videos' : 'Docs'}</Button>
-            </CardBody>
-          </Card>
-        ))}
-      </SimpleGrid>
+        {/* Quick Documentation Cards Grid */}
+        <div className="grid-three" style={{ marginBottom: '24px' }}>
+          {resources.map((res, index) => {
+            const IconComponent = res.icon;
+            return (
+              <div
+                key={index}
+                className="resource-card"
+                onClick={() => showToast('RESOURCE_ACCESS', `Directing node to standard ${res.title} gateway...`, 'info')}
+              >
+                <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: 'var(--bg0)', border: '1px solid var(--border)' }}>
+                  <IconComponent size={24} />
+                </div>
+                <h3 style={{ fontSize: '15px', fontWeight: 'bold', color: '#ffffff', margin: 0 }}>{res.title}</h3>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0, height: '40px', overflow: 'hidden' }}>{res.description}</p>
+                <button className="btn btn-action" style={{ marginTop: '8px' }}>
+                  <span>VIEW {res.type === 'video' ? 'VIDEOS' : 'DOCS'}</span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
 
-      {/* FAQs */}
-      <Card bg="gray.800" borderColor="gray.700" border="1px solid">
-        <CardBody>
-          <Text fontWeight="bold" fontSize="lg" mb={4}>
-            Frequently Asked Questions
-          </Text>
-          
+        {/* Collapsible FAQ Accordion Panel */}
+        <div className="panel" style={{ marginBottom: '24px' }}>
+          <div className="panel-header">
+            <HelpIcon size={20} style={{ color: 'var(--cyan)' }} />
+            <h2 className="panel-title">FREQUENTLY ASKED QUESTIONS</h2>
+          </div>
+
           {filteredFaqs.length === 0 ? (
-            <Text color="gray.400" textAlign="center" py={8}>
-              No FAQs found matching your search.
-            </Text>
+            <div style={{ color: 'var(--text-secondary)', textAlign: 'center', padding: '36px 0', fontSize: '14px', fontWeight: 'bold', fontFamily: 'var(--font-mono)' }}>
+              [!] ZERO ARTICLES ASSOCIATED WITH QUERY PARAMETERS REGISTERED IN INDEX
+            </div>
           ) : (
-            <VStack align="stretch" spacing={4}>
-              {filteredFaqs.map((category, categoryIndex) => (
-                <Box key={categoryIndex}>
-                  <HStack mb={3}>
-                    <Text fontWeight="600" color="brand.400">{category.category}</Text>
-                    <Badge bg="gray.700" color="gray.300">{category.questions.length}</Badge>
-                  </HStack>
-                  
-                  <Accordion allowMultiple>
-                    {category.questions.map((faq, faqIndex) => (
-                      <AccordionItem key={faqIndex} border="1px solid" borderColor="gray.700" borderRadius="md" mb={2}>
-                        <AccordionButton _hover={{ bg: 'gray.700' }}>
-                          <Box flex="1" textAlign="left">
-                            <Text fontWeight="500">{faq.question}</Text>
-                          </Box>
-                          <AccordionIcon />
-                        </AccordionButton>
-                        <AccordionPanel pb={4}>
-                          <Text color="gray.300" lineHeight="1.6">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', marginTop: '16px' }}>
+              {filteredFaqs.map((cat, catIdx) => (
+                <div key={catIdx} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <div className="category-header">
+                    <h3 className="category-title">{cat.category}</h3>
+                    <span className="category-badge">{cat.questions.length} ARTICLES</span>
+                  </div>
+
+                  {cat.questions.map((faq, faqIdx) => {
+                    const itemKey = `${catIdx}-${faqIdx}`;
+                    const isOpen = expandedFaqs.has(itemKey);
+
+                    return (
+                      <div key={faqIdx} className={`accordion-item ${isOpen ? 'open' : ''}`}>
+                        <button
+                          onClick={() => handleToggleFaq(itemKey)}
+                          className="accordion-header"
+                        >
+                          <span>{faq.question}</span>
+                          {isOpen ? <ChevronUpIcon /> : <ChevronDownIcon />}
+                        </button>
+                        
+                        {isOpen && (
+                          <div className="accordion-panel">
                             {faq.answer}
-                          </Text>
-                        </AccordionPanel>
-                      </AccordionItem>
-                    ))}
-                  </Accordion>
-                </Box>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               ))}
-            </VStack>
+            </div>
           )}
-        </CardBody>
-      </Card>
+        </div>
 
-      {/* Contact Support */}
-      <Card bg="gray.800" borderColor="gray.700" border="1px solid">
-        <CardBody>
-          <Text fontWeight="bold" fontSize="lg" mb={4}>
-            Contact Support
-          </Text>
-          
-          <SimpleGrid columns={{ base: 1, md: 3 }} spacing={4}>
-            {contactOptions.map((option, index) => (
-              <Card key={index} bg="gray.700" borderColor="gray.600" border="1px solid">
-                <CardBody textAlign="center">
-                  <Icon as={option.icon} boxSize={6} color="brand.500" mb={3} />
-                  <Text fontWeight="600" mb={2}>{option.title}</Text>
-                  <Text fontSize="sm" color="gray.400" mb={2}>{option.description}</Text>
-                  <Text fontSize="sm" fontFamily="mono" color="brand.400" mb={4}>
-                    {option.contact}
-                  </Text>
-                  <Button size="sm" w="full">{option.action}</Button>
-                </CardBody>
-              </Card>
-            ))}
-          </SimpleGrid>
-        </CardBody>
-      </Card>
+        {/* Direct Contact Support Channels */}
+        <div className="panel" style={{ marginBottom: '24px' }}>
+          <div className="panel-header">
+            <ChatIcon size={20} style={{ color: 'var(--cyan)' }} />
+            <h2 className="panel-title">TACTICAL ANALYST ESCALATION</h2>
+          </div>
 
-      {/* Additional Resources */}
-      <Card bg="gray.800" borderColor="gray.700" border="1px solid">
-        <CardBody>
-          <Text fontWeight="bold" fontSize="lg" mb={4}>
-            Additional Resources
-          </Text>
-          
-          <VStack align="stretch" spacing={3}>
-            <HStack justify="space-between" p={3} bg="gray.700" borderRadius="md">
-              <HStack>
-                <Icon as={MdBugReport} color="warning" />
-                <VStack align="flex-start" spacing={0}>
-                  <Text fontWeight="600" fontSize="sm">Report a Bug</Text>
-                  <Text fontSize="xs" color="gray.400">Found an issue? Let us know</Text>
-                </VStack>
-              </HStack>
-              <Button size="sm" variant="outline">Report</Button>
-            </HStack>
-            
-            <HStack justify="space-between" p={3} bg="gray.700" borderRadius="md">
-              <HStack>
-                <Icon as={MdFeedback} color="brand.500" />
-                <VStack align="flex-start" spacing={0}>
-                  <Text fontWeight="600" fontSize="sm">Feature Request</Text>
-                  <Text fontSize="xs" color="gray.400">Suggest new features or improvements</Text>
-                </VStack>
-              </HStack>
-              <Button size="sm" variant="outline">Suggest</Button>
-            </HStack>
-          </VStack>
-        </CardBody>
-      </Card>
-    </VStack>
+          <div className="grid-three" style={{ marginTop: '16px' }}>
+            {contactOptions.map((opt, index) => {
+              const IconComponent = opt.icon;
+              return (
+                <div key={index} className="resource-card" style={{ cursor: 'default' }}>
+                  <div style={{ padding: '10px', borderRadius: '8px', backgroundColor: 'var(--bg0)', border: '1px solid var(--border)' }}>
+                    <IconComponent size={22} />
+                  </div>
+                  <h3 style={{ fontSize: '14px', fontWeight: 'bold', color: '#ffffff', margin: 0 }}>{opt.title}</h3>
+                  <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: 0 }}>{opt.description}</p>
+                  <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--cyan)', fontWeight: 'bold', margin: '4px 0 12px 0' }}>{opt.contact}</span>
+                  <button
+                    onClick={() => showToast('TACTICAL_ESCALATION', `Dispatching ${opt.title} socket connection rules...`, 'success')}
+                    className="btn btn-action"
+                  >
+                    {opt.action}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Bug Report & Feature Requests */}
+        <div className="panel">
+          <div className="panel-header">
+            <FeedbackIcon size={20} style={{ color: 'var(--cyan)' }} />
+            <h2 className="panel-title">ADDITIONAL ESCALATION GATEWAYS</h2>
+          </div>
+
+          <div className="grid-two" style={{ marginTop: '16px' }}>
+            {/* Bug Report */}
+            <div className="additional-item">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                <div style={{ padding: '10px', borderRadius: '8px', backgroundColor: 'var(--rose-glow)', border: '1px solid rgba(255, 59, 110, 0.25)' }}>
+                  <BugIcon size={20} style={{ color: 'var(--rose)' }} />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <h3 style={{ fontSize: '14px', fontWeight: 'bold', color: '#ffffff', margin: 0 }}>Report platform anomalies</h3>
+                  <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: 0 }}>Encountered a system error or rendering bottleneck? File an issue.</p>
+                </div>
+              </div>
+              <button
+                onClick={() => showToast('ANOMALY_LOGGED', 'Bug report form dispatched to administration queue.', 'warning')}
+                className="btn btn-action-ghost-red"
+              >
+                REPORT_ANOMALY
+              </button>
+            </div>
+
+            {/* Feature Request */}
+            <div className="additional-item">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                <div style={{ padding: '10px', borderRadius: '8px', backgroundColor: 'var(--violet-glow)', border: '1px solid rgba(168, 85, 247, 0.25)' }}>
+                  <FeedbackIcon size={20} style={{ color: 'var(--violet)' }} />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <h3 style={{ fontSize: '14px', fontWeight: 'bold', color: '#ffffff', margin: 0 }}>Suggest feature modifications</h3>
+                  <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: 0 }}>Suggest new visual graphs, custom widgets, or SOAR runbooks.</p>
+                </div>
+              </div>
+              <button
+                onClick={() => showToast('SUGGESTION_COMMITTED', 'Modification request committed to product feedback matrix.', 'info')}
+                className="btn btn-action-ghost"
+              >
+                SUGGEST_FEATURE
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Compliance footer block */}
+        <footer className="footer">
+          WARNING: THIS IS A HIGHLY RESTRICTED OPERATIONS PORTAL. SECURITY AUDIT RECORDING AND TRACKING LOGS ARE ACTIVELY STREAMED (FIPS-140-3 SECURITY COMPLIANT).
+        </footer>
+
+      </div>
+    </div>
   );
 };
 

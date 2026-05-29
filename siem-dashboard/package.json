@@ -46,7 +46,10 @@
     ]
   },
   "devDependencies": {
+    "autoprefixer": "^10.5.0",
     "concurrently": "^8.2.2",
+    "postcss": "^8.5.15",
+    "postcss-loader": "^8.2.1",
     "react-scripts": "5.0.1"
   }
 }

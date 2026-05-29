@@ -17,6 +17,9 @@ import AskAI from './pages/AskAI';
 import Rules from './pages/Rules';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import AuditTrail from './pages/AuditTrail';
+import ThreatMap from './pages/ThreatMap';
+import SystemHealth from './pages/SystemHealth';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 
 function RequireAuth({ children }) {
@@ -24,7 +27,8 @@ function RequireAuth({ children }) {
   const location = useLocation();
 
   if (isLoading) return null;
-  if (!isAuthenticated) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!isAuthenticated)
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return children;
 }
 
@@ -40,34 +44,40 @@ function AppShell() {
           bg="gray.900"
           p={6}
           css={{
-            '&::-webkit-scrollbar': {
-              width: '8px',
-            },
-            '&::-webkit-scrollbar-track': {
-              background: 'transparent',
-            },
-            '&::-webkit-scrollbar-thumb': {
-              background: '#4A5568',
-              borderRadius: '4px',
-            },
-            '&::-webkit-scrollbar-thumb:hover': {
-              background: '#718096',
-            },
+            '&::-webkit-scrollbar': { width: '6px' },
+            '&::-webkit-scrollbar-track': { background: 'transparent' },
+            '&::-webkit-scrollbar-thumb': { background: '#2d3348', borderRadius: '3px' },
+            '&::-webkit-scrollbar-thumb:hover': { background: '#3b4155' },
           }}
         >
           <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/logs" element={<Logs />} />
-            <Route path="/alerts" element={<Alerts />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/reports" element={<Reports />} />
-            <Route path="/admin-settings" element={<AdminSettings />} />
+            {/* Default redirect */}
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+
+            {/* Core */}
+            <Route path="/dashboard"        element={<Dashboard />} />
             <Route path="/custom-dashboard" element={<CustomDashboard />} />
+            <Route path="/threat-map"       element={<ThreatMap />} />
+
+            {/* Monitoring */}
+            <Route path="/system-health"    element={<SystemHealth />} />
+            <Route path="/logs"             element={<Logs />} />
+            <Route path="/alerts"           element={<Alerts />} />
+            <Route path="/reports"          element={<Reports />} />
+
+            {/* Platform */}
             <Route path="/connect-database" element={<ConnectDatabase />} />
-            <Route path="/support" element={<Support />} />
-            <Route path="/ask-ai" element={<AskAI />} />
-            <Route path="/rules" element={<Rules />} />
+            <Route path="/ask-ai"           element={<AskAI />} />
+
+            {/* System */}
+            <Route path="/support"          element={<Support />} />
+            <Route path="/settings"         element={<Settings />} />
+            <Route path="/admin-settings"   element={<AdminSettings />} />
+            <Route path="/rules"            element={<Rules />} />
+            <Route path="/audit-trail"      element={<AuditTrail />} />
+
+            {/* Fallback */}
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </Box>
       </Flex>
@@ -81,7 +91,7 @@ function App() {
       <Router>
         <AuthProvider>
           <Routes>
-            <Route path="/login" element={<Login />} />
+            <Route path="/login"    element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route
               path="/*"
