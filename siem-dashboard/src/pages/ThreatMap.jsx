@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { dashboardAPI, createSSEStream } from '../services/api';
 
 // ==========================================
 // HIGH-CONTRAST SECURE CUSTOM INLINE SVGS
@@ -40,6 +41,53 @@ const ThreatMap = () => {
 
   const canvasRef = useRef(null);
   const [logs, setLogs] = useState([]);
+  const attacksRef = useRef([]);
+
+  // Spawn an attack vector on the canvas from a real log
+  const spawnAttack = (canvas, ip, country, severity) => {
+    if (!canvas) return;
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    const startAngle = Math.random() * Math.PI * 2;
+    const distance = Math.max(canvas.width, canvas.height);
+    const isCritical = severity === 'critical' || severity === 'high';
+    const isLAN = country === 'LAN';
+    attacksRef.current.push({
+      x: cx + Math.cos(startAngle) * distance,
+      y: cy + Math.sin(startAngle) * distance,
+      targetX: cx, targetY: cy,
+      progress: 0,
+      speed: 0.005 + Math.random() * 0.008,
+      color: isLAN ? '#00e5a0' : (isCritical ? '#ff3b6e' : '#ffb020'),
+      ip, country,
+    });
+    setLogs(prev => [{ id: Date.now(), ip, country: country || 'UNKNOWN', crit: isCritical, lan: isLAN }, ...prev].slice(0, 15));
+  };
+
+  // Fetch initial top sources from real DB
+  useEffect(() => {
+    dashboardAPI.getTopSources(20).then(res => {
+      const sources = Array.isArray(res?.data) ? res.data : [];
+      sources.forEach(s => {
+        if (s.ip) spawnAttack(canvasRef.current, s.ip, s.country || 'Unknown', s.attacks > 50 ? 'critical' : 'high');
+      });
+    }).catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // SSE real-time new logs
+  useEffect(() => {
+    const es = createSSEStream(
+      (log) => {
+        const ip = log.source?.ip || '';
+        const country = log.source?.country || 'Unknown';
+        if (ip) spawnAttack(canvasRef.current, ip, country, log.severity);
+      },
+      () => {} // alerts not needed here
+    );
+    return () => es.close();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Advanced Canvas Radar Animation
   useEffect(() => {
@@ -48,45 +96,16 @@ const ThreatMap = () => {
     const ctx = canvas.getContext('2d');
     let animationId;
     let angle = 0;
-    const attacks = [];
+    const attacks = attacksRef.current;
 
     const resize = () => {
       const rect = canvas.parentElement.getBoundingClientRect();
       const isMobile = window.innerWidth <= 768;
-      canvas.width = isMobile ? rect.width : rect.width - 320; 
+      canvas.width = isMobile ? rect.width : rect.width - 320;
       canvas.height = rect.height;
     };
     window.addEventListener('resize', resize);
     resize();
-
-    // Generate random attacks
-    const attackInterval = setInterval(() => {
-      const cx = canvas.width / 2;
-      const cy = canvas.height / 2;
-      // Random origin outside the center
-      const startAngle = Math.random() * Math.PI * 2;
-      const distance = Math.max(canvas.width, canvas.height);
-      const startX = cx + Math.cos(startAngle) * distance;
-      const startY = cy + Math.sin(startAngle) * distance;
-      
-      const isCritical = Math.random() > 0.8;
-      
-      attacks.push({
-        x: startX, y: startY,
-        targetX: cx, targetY: cy,
-        progress: 0,
-        speed: 0.005 + Math.random() * 0.01,
-        color: isCritical ? '#ff3b6e' : '#ffb020',
-        ip: `${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)}`,
-        country: ['RUSSIA', 'CHINA', 'USA', 'BRAZIL', 'UNKNOWN'][Math.floor(Math.random()*5)]
-      });
-
-      // Update logs side panel
-      setLogs(prev => {
-        const newLog = { id: Date.now(), ip: attacks[attacks.length-1].ip, country: attacks[attacks.length-1].country, crit: isCritical };
-        return [newLog, ...prev].slice(0, 15);
-      });
-    }, 1500);
 
     const draw = () => {
       const W = canvas.width;
@@ -190,7 +209,6 @@ const ThreatMap = () => {
     return () => {
       window.removeEventListener('resize', resize);
       cancelAnimationFrame(animationId);
-      clearInterval(attackInterval);
     };
   }, []);
 
@@ -224,12 +242,12 @@ const ThreatMap = () => {
             <div style={{ flex: 1, overflowY: 'auto' }}>
               {logs.map(log => (
                 <div key={log.id} className="log-entry">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', color: log.crit ? 'var(--rose)' : 'var(--amber)' }}>
-                    <span>{log.crit ? '[CRITICAL]' : '[WARNING]'}</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: log.lan ? '#00e5a0' : log.crit ? 'var(--rose)' : 'var(--amber)' }}>
+                    <span>{log.lan ? '[LAN]' : log.crit ? '[CRITICAL]' : '[WARNING]'}</span>
                     <span>{new Date(log.id).toLocaleTimeString()}</span>
                   </div>
                   <div style={{ color: '#fff' }}>ORIGIN: {log.ip}</div>
-                  <div style={{ color: 'var(--text-secondary)' }}>GEO: {log.country}</div>
+                  <div style={{ color: 'var(--text-secondary)' }}>{log.lan ? 'HOST' : 'GEO'}: {log.country}</div>
                 </div>
               ))}
               {logs.length === 0 && <div style={{ color: 'var(--text-secondary)', fontSize: '10px', textAlign: 'center', marginTop: '20px', fontFamily: 'var(--font-mono)' }}>Waiting for ingress data...</div>}

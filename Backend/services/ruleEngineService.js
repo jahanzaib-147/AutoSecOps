@@ -5,6 +5,7 @@ const { User } = require('../models/User');
 const { Role } = require('../models/Role');
 const { Setting } = require('../models/Setting');
 const { notifyCriticalAlert } = require('./notificationService');
+const { pushEvent } = require('./sseService');
 
 function getNestedValue(obj, path) {
   return path.split('.').reduce((acc, part) => acc && acc[part], obj);
@@ -125,8 +126,21 @@ async function processLogsAgainstRules(companyId, newlyIngestedLogs) {
     }
 
     if (alertsToGenerate.length > 0) {
-      await Alert.insertMany(alertsToGenerate);
-      console.log(`[Rule Engine] ACTION: Successfully created ${alertsToGenerate.length} security alerts.`);
+      const inserted = await Alert.insertMany(alertsToGenerate);
+      console.log(`[Rule Engine] ACTION: Successfully created ${inserted.length} security alerts.`);
+
+      // Push new alerts to SSE clients
+      inserted.forEach(alert => pushEvent(companyId, 'alert', {
+        _id: alert._id,
+        title: alert.title,
+        severity: alert.severity,
+        description: alert.description,
+        source: alert.source,
+        timestamp: alert.timestamp,
+        ruleId: alert.ruleId,
+        resolved: false,
+        acknowledged: false,
+      }));
 
       // Send critical alert emails selectively
       const criticalAlerts = alertsToGenerate.filter(a => a.severity === 'critical');

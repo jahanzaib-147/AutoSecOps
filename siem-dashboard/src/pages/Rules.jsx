@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { rulesAPI } from '../services/api';
 
 // ==========================================
 // HIGH-CONTRAST SECURE CUSTOM INLINE SVGS
@@ -98,14 +99,6 @@ const CloseIcon = ({ className = "text-rose-400", size = 18 }) => (
     <line x1="6" y1="6" x2="18" y2="18" />
   </svg>
 );
-
-// Fallbacks to prevent compilation bugs if APIs are externalized
-const rulesAPI = {
-  list: async () => ({ data: [] }),
-  create: async (data) => ({ data }),
-  update: async (id, data) => ({ data }),
-  delete: async (id) => ({ id })
-};
 
 // ==========================================
 // CENTRAL THEME STYLES INJECTION
@@ -674,11 +667,8 @@ const Rules = () => {
     setIsLoading(true);
     try {
       const resp = await rulesAPI.list();
-      if (resp.data && resp.data.length > 0) {
-        setRules(resp.data);
-      } else {
-        setRules(mockRules);
-      }
+      const data = resp?.data;
+      setRules(Array.isArray(data) && data.length > 0 ? data : mockRules);
     } catch (error) {
       setRules(mockRules);
     } finally {
@@ -744,21 +734,20 @@ const Rules = () => {
       showToast('Validation Failed', 'Security rules require a bold, descriptive rule identifier name.', 'error');
       return;
     }
-
     try {
       if (selectedRule) {
-        await rulesAPI.update(selectedRule._id, formData);
-        setRules(prev => prev.map(r => r._id === selectedRule._id ? { ...r, ...formData } : r));
+        const resp = await rulesAPI.update(selectedRule._id, formData);
+        const updated = resp?.data || { ...selectedRule, ...formData };
+        setRules(prev => prev.map(r => r._id === selectedRule._id ? updated : r));
         showToast('RULE_MODIFIED', `Modification successful for rule node: ${formData.name}`, 'success');
       } else {
-        const generatedId = 'rul-' + Date.now();
-        await rulesAPI.create(formData);
-        setRules(prev => [...prev, { _id: generatedId, ...formData }]);
+        const resp = await rulesAPI.create(formData);
+        setRules(prev => [...prev, resp?.data || { _id: 'rul-' + Date.now(), ...formData }]);
         showToast('RULE_CREATED', `Successfully deployed security rule node: ${formData.name}`, 'success');
       }
       setIsOpen(false);
     } catch (error) {
-      showToast('API_FAILURE', 'Failed to communicate signature metrics to orchestrator db.', 'error');
+      showToast('API_FAILURE', error?.response?.data?.message || 'Failed to communicate with backend.', 'error');
     }
   };
 
@@ -769,7 +758,7 @@ const Rules = () => {
       setRules(prev => prev.filter(r => r._id !== id));
       showToast('RULE_PURGED', `Rule node ${name} was permanently removed from active ingestion registers.`, 'warning');
     } catch (error) {
-      showToast('PURGE_FAILED', 'Database denied rule committal purge instructions.', 'error');
+      showToast('PURGE_FAILED', error?.response?.data?.message || 'Database denied rule committal purge instructions.', 'error');
     }
   };
 

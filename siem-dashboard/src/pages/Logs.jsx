@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { logsAPI, createSSEStream } from '../services/api';
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
 const ShieldIcon = ({ size = 22, style = {} }) => (
@@ -180,8 +181,7 @@ function injectCSS() {
   }
 }
 
-// ── Mock API ──────────────────────────────────────────────────────────────────
-const logsAPI = { getLogs: async () => ({ data: { data: [], total: 0 } }) };
+// ── Real API (imported from services/api) ────────────────────────────────────
 
 const MOCK_LOGS = [
   { id: 'l-101', timestamp: Date.now() - 30000,   source: '185.220.101.5',  hostname: 'tor-exit.node',  destination: '192.168.10.45', port: 443, severity: 'critical', event: 'Web_Brute_Force',  message: 'Massive credential stuffing attacks on /api/auth endpoint' },
@@ -225,60 +225,64 @@ const Logs = () => {
   // Reset page on filter change
   useEffect(() => { setCurrentPage(1); }, [searchQuery, filters.source, filters.severity, filters.timeRange]);
 
-  // Data fetch
+  // Data fetch – real backend with mock fallback
   useEffect(() => {
     let cancelled = false;
-    const fetch = async () => {
+    const doFetch = async () => {
       setIsLoading(true);
       try {
-        const res = await logsAPI.getLogs();
+        const res = await logsAPI.getLogs({
+          page: currentPage,
+          pageSize: ITEMS_PER_PAGE,
+          search: searchQuery,
+          source: filters.source !== 'all' ? filters.source : '',
+          severity: filters.severity !== 'all' ? filters.severity : '',
+        });
         if (cancelled) return;
-        if (res.data.data?.length > 0) {
-          setLogs(res.data.data);
-          setTotal(res.data.total || 0);
+        const rows = res?.data?.data || res?.data?.logs || [];
+        const tot  = res?.data?.total ?? res?.data?.count ?? rows.length;
+        if (rows.length > 0) {
+          setLogs(rows);
+          setTotal(tot);
         } else {
-          let filtered = [...MOCK_LOGS];
-          if (searchQuery) {
-            const q = searchQuery.toLowerCase();
-            filtered = filtered.filter(l => l.source.includes(q) || l.event.toLowerCase().includes(q) || l.message.toLowerCase().includes(q));
-          }
-          if (filters.source !== 'all') filtered = filtered.filter(l => l.source === filters.source);
-          if (filters.severity !== 'all') filtered = filtered.filter(l => l.severity === filters.severity);
-          setLogs(filtered);
-          setTotal(filtered.length);
+          setLogs([]);
+          setTotal(0);
         }
       } catch (e) {
-        if (!cancelled) { setLogs(MOCK_LOGS); setTotal(MOCK_LOGS.length); }
+        if (!cancelled) { setLogs([]); setTotal(0); }
       } finally {
         if (!cancelled) setIsLoading(false);
       }
     };
-    fetch();
-    const t = setInterval(fetch, 10000);
+    doFetch();
+    const t = setInterval(doFetch, 10000);
     return () => { cancelled = true; clearInterval(t); };
   }, [currentPage, searchQuery, filters.source, filters.severity]);
 
-  // Packet stream simulator
+  // SSE real-time packet stream from actual ingested logs
   useEffect(() => {
-    const PORTS = [80, 443, 22, 3389, 53, 8080];
-    const IPS = ['185.220.101.5', '45.143.203.112', '192.168.10.14', '103.245.23.41'];
-    const ACTIONS = ['INGEST_OK', 'RULE_BLOCK', 'SCAN_ALERT', 'PACKET_INSPECT_PASS', 'GEO_DENY'];
-    const PROTOS = ['UDP', 'TCP', 'TLS'];
-    const t = setInterval(() => {
-      const ip = IPS[Math.floor(Math.random() * IPS.length)];
-      const port = PORTS[Math.floor(Math.random() * PORTS.length)];
-      const action = ACTIONS[Math.floor(Math.random() * ACTIONS.length)];
-      const proto = PROTOS[Math.floor(Math.random() * PROTOS.length)];
-      const now = new Date();
-      const ts = [now.getHours(), now.getMinutes(), now.getSeconds()].map(x => String(x).padStart(2,'0')).join(':');
-      const isAlert = action.includes('BLOCK') || action.includes('ALERT') || action.includes('DENY');
-      setPacketStream(p => [
-        { id: Date.now(), text: `[${ts}] ${proto} ${ip}:${port} → boundary_switch: ${action}`, type: isAlert ? 'rose' : 'cyan' },
-        ...p.slice(0, 18),
-      ]);
-    }, 2000);
-    return () => clearInterval(t);
-  }, []);
+    const es = createSSEStream(
+      (log) => {
+        const ip = log.source?.ip || 'unknown';
+        const country = log.source?.country || '';
+        const now = new Date(log.timestamp || Date.now());
+        const ts = [now.getHours(), now.getMinutes(), now.getSeconds()].map(x => String(x).padStart(2,'0')).join(':');
+        const isAlert = log.severity === 'critical' || log.severity === 'high';
+        const geo = country && country !== 'Unknown' ? ` [${country}]` : '';
+        setPacketStream(p => [
+          { id: Date.now(), text: `[${ts}] ${ip}${geo} → INGEST: ${log.message?.slice(0, 60) || 'LOG_EVENT'}`, type: isAlert ? 'rose' : 'cyan' },
+          ...p.slice(0, 18),
+        ]);
+        // Also prepend to top of logs table if on page 1
+        if (currentPage === 1) {
+          setLogs(p => [log, ...p.slice(0, 11)]);
+          setTotal(t => t + 1);
+        }
+      },
+      () => {} // alerts handled on Alerts page
+    );
+    return () => es.close();
+  }, [currentPage]);
 
   const totalPages = Math.ceil(total / ITEMS_PER_PAGE);
   const pagedLogs = logs.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
@@ -404,20 +408,27 @@ const Logs = () => {
                     </td>
                   </tr>
                 ) : pagedLogs.length > 0 ? (
-                  pagedLogs.map(log => (
-                    <tr key={log.id}>
+                  pagedLogs.map(log => {
+                    const srcIp   = log.source?.ip       || log.source       || 'N/A';
+                    const srcHost = log.source?.hostname || log.hostname     || '';
+                    const dstIp   = log.destination?.ip  || log.destination  || 'N/A';
+                    const port    = log.source?.port     || log.port         || '-';
+                    const evtType = log.event?.type      || log.event?.category || log.event || 'N/A';
+                    return (
+                    <tr key={log._id || log.id}>
                       <td><span className="ts-val">{new Date(log.timestamp).toLocaleString()}</span></td>
                       <td>
-                        <span className="ip-main">{log.source}</span>
-                        {log.hostname && <><br /><span className="ip-host">{log.hostname}</span></>}
+                        <span className="ip-main">{srcIp}</span>
+                        {srcHost && <><br /><span className="ip-host">{srcHost}</span></>}
                       </td>
-                      <td><span className="dest-ip">{log.destination}</span></td>
-                      <td><span className="port-val">{log.port}</span></td>
-                      <td><span className={`sev ${SEV_CLASS[log.severity] || 'sev-low'}`}>{log.severity.toUpperCase()}</span></td>
-                      <td><span className="event-name">{log.event}</span></td>
+                      <td><span className="dest-ip">{dstIp}</span></td>
+                      <td><span className="port-val">{port}</span></td>
+                      <td><span className={`sev ${SEV_CLASS[log.severity] || 'sev-low'}`}>{(log.severity || 'low').toUpperCase()}</span></td>
+                      <td><span className="event-name">{evtType}</span></td>
                       <td><span className="msg-val" title={log.message}>{log.message}</span></td>
                     </tr>
-                  ))
+                    );
+                  })
                 ) : (
                   <tr>
                     <td colSpan="7" className="tbl-empty">No security signatures matched filter criteria</td>

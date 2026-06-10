@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useAuth } from '../auth/AuthContext'; // Unified authentication hook
+import { alertsAPI, userAPI, createSSEStream } from '../services/api';
 
 // ==========================================
 // HIGH-CONTRAST SECURE CUSTOM INLINE SVGS
@@ -118,18 +118,6 @@ const ClockIcon = ({ className = "text-cyan-400", size = 18, style = {} }) => (
     <polyline points="12 6 12 12 16 14" />
   </svg>
 );
-
-// Fallbacks to prevent compilation bugs if APIs are externalized
-const alertsAPI = {
-  getAlerts: async () => ({ data: { data: [] } }),
-  acknowledgeAlert: async (id) => console.log('Acknowledged:', id),
-  resolveAlert: async (id) => console.log('Resolved:', id),
-  assignAlert: async (id, userId) => console.log('Assigned:', id, 'to', userId),
-};
-
-const userAPI = {
-  list: async () => ({ data: [] })
-};
 
 // ==========================================
 // CENTRAL THEME STYLES INJECTION
@@ -757,33 +745,29 @@ const Alerts = () => {
   const [filter, setFilter] = useState('active');
   const [toasts, setToasts] = useState([]);
 
-  // Robust Presentation-Ready Mock Alerts Database matching core schemas
-  const mockAlerts = [
-    { id: 'alt-101', title: 'Unauthorized Port Sweep Detection', severity: 'critical', acknowledged: false, resolved: false, description: 'Repeated border port scans mapped across sub-boundaries matching internal DMZ database nodes.', source: '185.220.101.5', destination: '192.168.10.45', timestamp: Date.now() - 45000, ruleId: 'RULE-DF-908', assigneeId: '' },
-    { id: 'alt-102', title: 'SQL Injection Signature Match', severity: 'high', acknowledged: true, resolved: false, description: 'Generic SQL injection heuristic triggered on query parameters of public-facing IIS web server.', source: '45.143.203.112', destination: '192.168.10.12', timestamp: Date.now() - 120000, ruleId: 'RULE-WAF-022', assigneeId: 'analyst-1' },
-    { id: 'alt-103', title: 'Outbound DNS Tunneling Pattern', severity: 'medium', acknowledged: false, resolved: false, description: 'Anomaly detected in DNS query frequency indicating possible active beaconing to external domain infrastructure.', source: '192.168.10.14', destination: '8.8.8.8', timestamp: Date.now() - 360000, ruleId: 'RULE-DNS-104', assigneeId: '' },
-    { id: 'alt-104', title: 'Internal SMB Traversing Scanning', severity: 'low', acknowledged: true, resolved: true, description: 'Heuristic check identified atypical SMB traversing matching malware propagation signatures.', source: '192.168.10.99', destination: '10.0.0.8', timestamp: Date.now() - 900000, ruleId: 'RULE-SMB-512', assigneeId: 'analyst-2' }
-  ];
-
-  const defaultAnalysts = [
-    { _id: 'analyst-1', name: 'James Carter', roleId: { roleKey: 'analyst' } },
-    { _id: 'analyst-2', name: 'Sarah Connor', roleId: { roleKey: 'analyst' } },
-    { _id: 'analyst-3', name: 'Operator Prime', roleId: { roleKey: 'admin' } }
-  ];
+  // SSE real-time new alerts
+  useEffect(() => {
+    const es = createSSEStream(
+      () => {}, // logs not needed here
+      (alert) => {
+        setAlerts(prev => {
+          // avoid duplicates
+          if (prev.some(a => String(a._id) === String(alert._id))) return prev;
+          return [alert, ...prev];
+        });
+      }
+    );
+    return () => es.close();
+  }, []);
 
   // Fetch Analysts List
   useEffect(() => {
     const fetchAnalysts = async () => {
       try {
         const res = await userAPI.list();
-        if (res.data && res.data.length > 0) {
-          const filtered = res.data.filter(u => ['analyst', 'admin'].includes(u.roleId?.roleKey));
-          setAnalysts(filtered);
-        } else {
-          setAnalysts(defaultAnalysts);
-        }
+        setAnalysts(Array.isArray(res.data) ? res.data : []);
       } catch (e) {
-        setAnalysts(defaultAnalysts);
+        setAnalysts([]);
       }
     };
     fetchAnalysts();
@@ -804,10 +788,10 @@ const Alerts = () => {
         if (res.data && res.data.data && res.data.data.length > 0) {
           setAlerts(res.data.data);
         } else {
-          setAlerts(mockAlerts);
+          setAlerts([]);
         }
       } catch (e) {
-        setAlerts(mockAlerts);
+        setAlerts([]);
       } finally {
         if (!cancelled) setIsLoading(false);
       }

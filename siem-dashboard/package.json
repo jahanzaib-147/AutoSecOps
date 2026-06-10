@@ -24,8 +24,8 @@
     "build": "react-scripts build",
     "test": "react-scripts test",
     "eject": "react-scripts eject",
-    "server": "npm --prefix ..\\\\Backend start",
-    "server:dev": "npm --prefix ..\\\\Backend run dev",
+    "server": "npm --prefix ../Backend start",
+    "server:dev": "npm --prefix ../Backend run dev",
     "dev": "concurrently \"npm run server:dev\" \"npm start\""
   },
   "eslintConfig": {

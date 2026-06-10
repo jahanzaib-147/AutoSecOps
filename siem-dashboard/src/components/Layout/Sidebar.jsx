@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useInRouterContext } from 'react-router-dom';
+import { useAuth } from '../../auth/AuthContext';
+import { usePermissions, PERMISSIONS } from '../../auth/usePermissions';
 
 // ─── Tabler icon font (loaded once) ────────────────────────────────────────
 if (typeof document !== 'undefined' && !document.getElementById('tabler-icons-css')) {
@@ -30,66 +32,40 @@ const C = {
   sans:        "Inter, system-ui, sans-serif",
 };
 
-// ─── Auth (resilient) ───────────────────────────────────────────────────────
-const useAuthLocal = () => {
-  const keys = ['user', 'currentUser', 'auth', 'authUser', 'session', 'token'];
-  for (const key of keys) {
-    try {
-      const raw = localStorage.getItem(key) || sessionStorage.getItem(key);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        const u = parsed?.user || parsed;
-        if (u && (u.name || u.email)) return { user: u };
-      }
-    } catch (_) {}
-  }
-  if (typeof window !== 'undefined' && window.__user) return { user: window.__user };
-  return {
-    user: {
-      name: 'Operator Prime',
-      email: 'admin@autosecoops.com',
-      role: { roleKey: 'admin' },
-    },
-  };
-};
-
 // ─── Navigation groups ──────────────────────────────────────────────────────
 const NAV_GROUPS = [
   {
     label: 'Overview',
     items: [
-      { label: 'Dashboard',        path: '/dashboard',        icon: 'ti-layout-dashboard'     },
-      { label: 'Custom dashboard', path: '/custom-dashboard', icon: 'ti-layout-board'         },
-      { label: 'Threat map',       path: '/threat-map',       icon: 'ti-map-2'                },
+      { label: 'Dashboard',        path: '/dashboard',        icon: 'ti-layout-dashboard', permission: null },
+      { label: 'Custom dashboard', path: '/custom-dashboard', icon: 'ti-layout-board',     permission: PERMISSIONS.DASHBOARDS_READ },
+      { label: 'Threat map',       path: '/threat-map',       icon: 'ti-map-2',            permission: null },
     ],
   },
   {
     label: 'Monitoring',
     items: [
-      { label: 'System health',    path: '/system-health',    icon: 'ti-activity'             },
-      { label: 'Logs',             path: '/logs',             icon: 'ti-file-text'            },
-      { label: 'Alerts',           path: '/alerts',           icon: 'ti-alert-triangle',
-        badge: 3, badgeColor: 'red' },
-      { label: 'Reports',          path: '/reports',          icon: 'ti-chart-bar'            },
+      { label: 'System health',    path: '/system-health',    icon: 'ti-activity',         permission: null },
+      { label: 'Logs',             path: '/logs',             icon: 'ti-file-text',        permission: PERMISSIONS.LOGS_READ },
+      { label: 'Alerts',           path: '/alerts',           icon: 'ti-alert-triangle',   permission: PERMISSIONS.ALERTS_READ, badge: 3, badgeColor: 'red' },
+      { label: 'Reports',          path: '/reports',          icon: 'ti-chart-bar',        permission: PERMISSIONS.REPORTS_READ },
     ],
   },
   {
     label: 'Platform',
     items: [
-      { label: 'Connect database', path: '/connect-database', icon: 'ti-database'             },
-      { label: 'Ask AI',           path: '/ask-ai',           icon: 'ti-robot',
-        badge: 'Beta', badgeColor: 'purple' },
+      { label: 'Connect database', path: '/connect-database', icon: 'ti-database',         permission: PERMISSIONS.USERS_WRITE },
+      { label: 'Ask AI',           path: '/ask-ai',           icon: 'ti-robot',            permission: PERMISSIONS.ASKAI_READ, badge: 'Beta', badgeColor: 'purple' },
     ],
   },
   {
     label: 'System',
     items: [
-      { label: 'Support',          path: '/support',          icon: 'ti-lifebuoy'             },
-      { label: 'Settings',         path: '/settings',         icon: 'ti-settings'             },
-      { label: 'Admin settings',   path: '/admin-settings',   icon: 'ti-shield-check',
-        adminOnly: true },
-      { label: 'Rule engine',      path: '/rules',            icon: 'ti-filter'               },
-      { label: 'Audit trail',      path: '/audit-trail',      icon: 'ti-history'              },
+      { label: 'Support',          path: '/support',          icon: 'ti-lifebuoy',         permission: PERMISSIONS.SUPPORT_WRITE },
+      { label: 'Settings',         path: '/settings',         icon: 'ti-settings',         permission: PERMISSIONS.SETTINGS_READ },
+      { label: 'Admin settings',   path: '/admin-settings',   icon: 'ti-shield-check',     permission: PERMISSIONS.USERS_WRITE },
+      { label: 'Rule engine',      path: '/rules',            icon: 'ti-filter',           permission: PERMISSIONS.RULES_READ },
+      { label: 'Audit trail',      path: '/audit-trail',      icon: 'ti-history',          permission: PERMISSIONS.AUDIT_READ },
     ],
   },
 ];
@@ -172,14 +148,12 @@ const NavItem = ({ item, isActive, isCollapsed, onClick }) => {
 
 // ─── Sidebar content (shared between desktop + mobile drawer) ───────────────
 const SidebarContent = ({ currentPath, navigate, onNavClick, isCollapsed }) => {
-  const { user } = useAuthLocal();
-  const roleKey = user?.roleKey || user?.role?.roleKey || 'member';
-  const isAdmin = roleKey === 'admin';
+  const { user } = useAuth();
+  const { can } = usePermissions();
 
-  const initials = (user?.name || user?.email || 'U')
-    .split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
   const displayName = user?.name || user?.email || 'User';
   const displayRole = user?.role?.name || user?.role?.roleKey || 'Member';
+  const initials = displayName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
@@ -229,7 +203,7 @@ const SidebarContent = ({ currentPath, navigate, onNavClick, isCollapsed }) => {
         // Custom scrollbar via inline — minimal
       >
         {NAV_GROUPS.map((group) => {
-          const items = group.items.filter(i => !i.adminOnly || isAdmin);
+          const items = group.items.filter(i => !i.permission || can(i.permission));
           if (!items.length) return null;
           return (
             <div key={group.label} style={{ marginBottom: '6px' }}>

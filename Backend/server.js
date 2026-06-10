@@ -14,6 +14,9 @@ async function main() {
 
   await connectMongo(mongoUri);
 
+  const { startLogSyncRunner } = require('./services/dbConnectionService');
+  startLogSyncRunner();
+
   const app = createApp();
   app.listen(PORT, () => {
     // eslint-disable-next-line no-console

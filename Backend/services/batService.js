@@ -2,54 +2,128 @@ function generateIngestionBat({ apiBaseUrl, apiKey }) {
   const baseUrl = apiBaseUrl.replace(/\/api\/?$/, '').replace(/\/$/, '');
   const endpoint = `${baseUrl}/api/logs`;
 
-  // PowerShell script lines written line-by-line using >> append
-  // Uses Net.WebClient which works on ALL Windows/PS versions without "method not supported"
   return (
-    `@echo off\r\n` +
-    `setlocal ENABLEDELAYEDEXPANSION\r\n` +
-    `set API_URL=${endpoint}\r\n` +
-    `set API_KEY=${apiKey}\r\n` +
-    `set LOG_FILE=%~dp0logs.json\r\n` +
-    `set PS_SCRIPT=%~dp0siem_agent.ps1\r\n` +
-    `\r\n` +
-    `:loop\r\n` +
-    `cls\r\n` +
-    `echo [SIEM] AutoSecOops Log Ingestor Running...\r\n` +
-    `echo [SIEM] Press Ctrl+C to stop.\r\n` +
-    `echo.\r\n` +
-    `\r\n` +
-    `if exist "%PS_SCRIPT%" del "%PS_SCRIPT%"\r\n` +
-    `echo $logs = @()>> "%PS_SCRIPT%"\r\n` +
-    `echo if (Test-Path "%LOG_FILE%") {>> "%PS_SCRIPT%"\r\n` +
-    `echo   Try { $logs += ConvertFrom-Json (Get-Content -Raw "%LOG_FILE%") } Catch {}>> "%PS_SCRIPT%"\r\n` +
-    `echo }>> "%PS_SCRIPT%"\r\n` +
-    `echo Try {>> "%PS_SCRIPT%"\r\n` +
-    `echo   $ev = Get-EventLog -LogName System -Newest 20 -EntryType Error,Warning,Information -EA SilentlyContinue>> "%PS_SCRIPT%"\r\n` +
-    `echo   $machineIP = '127.0.0.1'>> "%PS_SCRIPT%"\r\n` +
-    `echo   Try { $ips = [System.Net.Dns]::GetHostAddresses($env:COMPUTERNAME); $ip4 = $ips ^| Where-Object {$_.AddressFamily -eq 'InterNetwork'} ^| Select-Object -First 1; if ($ip4) { $machineIP = $ip4.IPAddressToString } } Catch {}>> "%PS_SCRIPT%"\r\n` +
-    `echo   if ($ev) { $logs += $ev ^| ForEach-Object { @{ timestamp=$_.TimeGenerated.ToString('o'); message=$_.Message; severity=if($_.EntryType-ne'Information'){'high'}else{'medium'}; source=@{ip=$machineIP;hostname=$env:COMPUTERNAME;port=$_.EventID}; destination=@{hostname=$_.MachineName}; event=@{type=$_.Source;description=('EventID: '+$_.EventID)} } } }>> "%PS_SCRIPT%"\r\n` +
-    `echo } Catch {}>> "%PS_SCRIPT%"\r\n` +
-    `echo if ($logs.Count -eq 0) {>> "%PS_SCRIPT%"\r\n` +
-    `echo   $logs += Get-Process ^| Sort-Object CPU -Desc ^| Select -First 5 ^| ForEach-Object { @{ timestamp=(Get-Date -F o); message=('Process: '+$_.Name+' is running (PID: '+$_.Id+')'); severity='low'; source=@{ip='127.0.0.1';hostname=$env:COMPUTERNAME}; destination=@{hostname=$env:COMPUTERNAME}; event=@{id=[string]$_.Id;type='ProcessMonitor'}; port=0 } }>> "%PS_SCRIPT%"\r\n` +
-    `echo }>> "%PS_SCRIPT%"\r\n` +
-    `echo $body = ConvertTo-Json -Compress -Depth 10 @{ api_key='${apiKey}'; logs=$logs }>> "%PS_SCRIPT%"\r\n` +
-    `echo $wc = New-Object Net.WebClient>> "%PS_SCRIPT%"\r\n` +
-    `echo $wc.Headers.Add('Content-Type','application/json')>> "%PS_SCRIPT%"\r\n` +
-    `echo Try {>> "%PS_SCRIPT%"\r\n` +
-    `echo   $wc.UploadString('${endpoint}', 'POST', $body) ^| Out-Null>> "%PS_SCRIPT%"\r\n` +
-    `echo   Write-Host '[OK] Telemetry sent successfully.'>> "%PS_SCRIPT%"\r\n` +
-    `echo } Catch { Write-Host ('[ERROR] '+$_.Exception.Message) }>> "%PS_SCRIPT%"\r\n` +
-    `\r\n` +
-    `echo [SIEM] Sending logs to %API_URL%...\r\n` +
-    `powershell -NoProfile -ExecutionPolicy Bypass -File "%PS_SCRIPT%"\r\n` +
-    `del "%PS_SCRIPT%"\r\n` +
-    `\r\n` +
-    `echo.\r\n` +
-    `echo [SIEM] Waiting 10 seconds...\r\n` +
-    `timeout /t 10 > nul\r\n` +
-    `goto loop\r\n` +
-    `endlocal\r\n`
-  );
+`@echo off
+setlocal ENABLEDELAYEDEXPANSION
+REM ============================================================
+REM  AutoSecOops SIEM - Log Ingestion Agent
+REM  Normalized Windows Event Log collector
+REM ============================================================
+
+set API_URL=${endpoint}
+set API_KEY=${apiKey}
+set PS_SCRIPT=%TEMP%\\siem_ingest_%RANDOM%.ps1
+
+:loop
+cls
+echo ============================================================
+echo   AutoSecOops SIEM - Log Ingestion Agent
+echo ============================================================
+echo   API  : ${endpoint}
+echo   Press Ctrl+C to stop
+echo ============================================================
+echo.
+
+if exist "%PS_SCRIPT%" del "%PS_SCRIPT%"
+
+(
+echo $ErrorActionPreference = 'SilentlyContinue'
+echo $apiKey = '${apiKey}'
+echo $apiUrl = '${endpoint}'
+echo.
+echo function Get-Severity($entryType^) {
+echo     switch ($entryType^) {
+echo         'Error'        { return 'critical' }
+echo         'FailureAudit' { return 'critical' }
+echo         'Warning'      { return 'high' }
+echo         'SuccessAudit' { return 'medium' }
+echo         default        { return 'low' }
+echo     }
+echo }
+echo function Truncate($str, $max^) {
+echo     if ($str -and $str.Length -gt $max^) { return $str.Substring(0, $max^) }
+echo     return $str
+echo }
+echo $machineIP = '127.0.0.1'
+echo $machineHostname = $env:COMPUTERNAME
+echo try {
+echo     $ips = [System.Net.Dns]::GetHostAddresses($env:COMPUTERNAME^) ^| Where-Object { $_.AddressFamily -eq 'InterNetwork' }
+echo     if ($ips^) { $machineIP = $ips[0].IPAddressToString }
+echo } catch {}
+echo $logs = [System.Collections.Generic.List[hashtable]]::new(^)
+echo $sources = @(
+echo     @{ Name='System';      Newest=15; Tags=@('windows','system'^) }
+echo     @{ Name='Application'; Newest=10; Tags=@('windows','application'^) }
+echo     @{ Name='Security';    Newest=5;  Tags=@('windows','security'^) }
+echo ^)
+echo foreach ($src in $sources^) {
+echo     try {
+echo         $events = Get-EventLog -LogName $src.Name -Newest $src.Newest -EA SilentlyContinue
+echo         foreach ($ev in $events^) {
+echo             $logs.Add(@{
+echo                 timestamp   = $ev.TimeGenerated.ToUniversalTime(^).ToString('o'^)
+echo                 severity    = Get-Severity $ev.EntryType
+echo                 message     = Truncate $ev.Message 500
+echo                 protocol    = 'EVENTLOG'
+echo                 source      = @{ ip = $machineIP; hostname = $machineHostname }
+echo                 destination = @{ hostname = $ev.MachineName }
+echo                 event       = @{ type = "$($src.Name^)Event"; category = $ev.Source; description = "EventID $($ev.EventID^) - $($ev.Source^)" }
+echo                 tags        = $src.Tags + @($ev.EntryType.ToString(^).ToLower(^)^)
+echo             }^)
+echo         }
+echo     } catch {}
+echo }
+echo try {
+echo     $procs = Get-Process ^| Where-Object { $_.CPU -gt 1 } ^| Sort-Object CPU -Desc ^| Select-Object -First 5
+echo     foreach ($p in $procs^) {
+echo         $logs.Add(@{
+echo             timestamp   = (Get-Date^).ToUniversalTime(^).ToString('o'^)
+echo             severity    = 'low'
+echo             message     = "Process $($p.Name^) (PID $($p.Id^)^) running - CPU: $([Math]::Round($p.CPU,1)^)s"
+echo             protocol    = 'PROCESS'
+echo             source      = @{ ip = $machineIP; hostname = $machineHostname }
+echo             destination = @{ hostname = $machineHostname }
+echo             event       = @{ type = 'ProcessMonitor'; category = 'System'; description = "PID $($p.Id^) - $($p.Name^)" }
+echo             tags        = @('process','monitor'^)
+echo         }^)
+echo     }
+echo } catch {}
+echo if ($logs.Count -eq 0^) {
+echo     $logs.Add(@{
+echo         timestamp   = (Get-Date^).ToUniversalTime(^).ToString('o'^)
+echo         severity    = 'low'
+echo         message     = "AutoSecOops agent heartbeat - $machineHostname is operational"
+echo         protocol    = 'HEARTBEAT'
+echo         source      = @{ ip = $machineIP; hostname = $machineHostname }
+echo         destination = @{ hostname = $machineHostname }
+echo         event       = @{ type = 'Heartbeat'; category = 'AgentStatus'; description = 'Periodic agent health check' }
+echo         tags        = @('heartbeat','agent'^)
+echo     }^)
+echo }
+echo $payload = @{ api_key = $apiKey; logs = $logs.ToArray(^) }
+echo $json = ConvertTo-Json -InputObject $payload -Depth 8 -Compress
+echo $wc = New-Object System.Net.WebClient
+echo $wc.Headers.Add('Content-Type', 'application/json'^)
+echo $wc.Encoding = [System.Text.Encoding]::UTF8
+echo try {
+echo     $resp = $wc.UploadString($apiUrl, 'POST', $json^)
+echo     Write-Host "[$(Get-Date -Format 'HH:mm:ss'^)] SUCCESS: Sent $($logs.Count^) logs" -ForegroundColor Green
+echo } catch {
+echo     Write-Host "[$(Get-Date -Format 'HH:mm:ss'^)] ERROR: $($_.Exception.Message^)" -ForegroundColor Red
+echo }
+) > "%PS_SCRIPT%"
+
+echo [%TIME%] Collecting and sending logs...
+powershell -NoProfile -ExecutionPolicy Bypass -File "%PS_SCRIPT%"
+if exist "%PS_SCRIPT%" del "%PS_SCRIPT%"
+
+echo.
+echo [%TIME%] Next run in 30 seconds...
+echo.
+timeout /t 30 > nul
+goto loop
+endlocal
+`);
 }
 
 module.exports = { generateIngestionBat };

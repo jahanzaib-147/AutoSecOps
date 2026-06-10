@@ -12,7 +12,7 @@ const createUserSchema = z.object({
   name: z.string().min(1),
   email: z.string().email(),
   password: z.string().min(6),
-  roleKey: z.enum(['admin', 'analyst', 'viewer']), // Map to existing roles
+  roleKey: z.enum(['admin', 'l1_analyst', 'l2_analyst', 'l3_analyst']),
 });
 
 function userRoutes() {

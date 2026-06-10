@@ -4,7 +4,7 @@ const { z } = require('zod');
 const { Rule } = require('../models/Rule');
 const { requireAuth } = require('../middleware/auth');
 const { logAction } = require('../services/auditService');
-const { requirePermission } = require('../middleware/rbac'); // Need permissions if applicable, but we'll adapt to existing patterns.
+const { requirePermission } = require('../middleware/rbac');
 
 const ruleSchema = z.object({
   name: z.string().min(1),
@@ -26,7 +26,7 @@ function ruleRoutes() {
   router.use(requireAuth);
 
   // GET all rules
-  router.get('/', async (req, res, next) => {
+  router.get('/', requirePermission('rules:read'), async (req, res, next) => {
     try {
       const rules = await Rule.find({ company_id: req.auth.company_id }).sort({ createdAt: -1 }).lean();
       res.json(rules);
@@ -36,7 +36,7 @@ function ruleRoutes() {
   });
 
   // POST create rule
-  router.post('/', async (req, res, next) => {
+  router.post('/', requirePermission('rules:write'), async (req, res, next) => {
     try {
       const parsed = ruleSchema.parse(req.body);
       const doc = await Rule.create({
@@ -69,7 +69,7 @@ function ruleRoutes() {
   });
 
   // PUT update rule
-  router.put('/:id', async (req, res, next) => {
+  router.put('/:id', requirePermission('rules:write'), async (req, res, next) => {
     try {
       const parsed = ruleSchema.parse(req.body);
       const rule = await Rule.findOneAndUpdate(
@@ -107,7 +107,7 @@ function ruleRoutes() {
   });
 
   // DELETE rule
-  router.delete('/:id', async (req, res, next) => {
+  router.delete('/:id', requirePermission('rules:write'), async (req, res, next) => {
     try {
       const rule = await Rule.findOneAndDelete({ _id: req.params.id, company_id: req.auth.company_id });
       if (!rule) return res.status(404).json({ error: 'Not found' });

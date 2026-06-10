@@ -1,8 +1,5 @@
 import React, { useState, useEffect } from 'react';
-
-// ==========================================
-// HIGH-CONTRAST SECURE CUSTOM INLINE SVGS
-// ==========================================
+import { companyAPI, systemAPI, dbConnectionAPI } from '../services/api';
 const ShieldIcon = ({ className = "text-cyan-400", glow = false, size = 22, style = {} }) => (
   <svg 
     xmlns="http://www.w3.org/2000/svg" 
@@ -193,17 +190,8 @@ const WarningIcon = ({ className = "text-rose-500", size = 20, style = {} }) => 
   </svg>
 );
 
-// Mocks of system services to enable pure, safe rendering
-const companyAPI = {
-  downloadIngestionBat: async () => ({ data: 'echo Autosecops Ingestion Process Initiated' })
-};
-
-const systemAPI = {
-  getHealth: async () => ({ data: { db: 'connected', status: 'online' } })
-};
-
 // ==========================================
-// CENTRAL THEME STYLES INJECTION
+// HIGH-CONTRAST SECURE CUSTOM INLINE SVGS
 // ==========================================
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
@@ -672,28 +660,22 @@ const ConnectDatabase = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  const [connections, setConnections] = useState([
-    {
-      id: 1,
-      name: 'Production PostgreSQL',
-      type: 'postgresql',
-      host: 'prod-db.company.com',
-      port: 5432,
-      database: 'security_logs',
-      status: 'connected',
-      lastConnected: '2026-05-23 10:30:00',
-    },
-    {
-      id: 2,
-      name: 'Analytics MongoDB',
-      type: 'mongodb',
-      host: 'analytics.company.com',
-      port: 27017,
-      database: 'threat_intel',
-      status: 'disconnected',
-      lastConnected: '2026-05-22 15:45:00',
-    },
-  ]);
+  const [connections, setConnections] = useState([]);
+
+  // Fetch connections on load
+  useEffect(() => {
+    const loadConnections = async () => {
+      try {
+        const res = await dbConnectionAPI.list();
+        if (res.data && res.data.success) {
+          setConnections(res.data.data);
+        }
+      } catch (err) {
+        showToast('LOAD_FAILED', 'Failed to retrieve connection templates.', 'error');
+      }
+    };
+    loadConnections();
+  }, []);
 
   const [newConnection, setNewConnection] = useState({
     name: '',
@@ -708,24 +690,6 @@ const ConnectDatabase = () => {
 
   const [previewTables, setPreviewTables] = useState([]);
   const [selectedTables, setSelectedTables] = useState(new Set());
-
-  const mockTables = {
-    postgresql: [
-      { name: 'security_events', rows: 1250000, columns: ['id', 'timestamp', 'source_ip', 'event_type', 'severity'] },
-      { name: 'user_activities', rows: 850000, columns: ['user_id', 'action', 'timestamp', 'resource'] },
-      { name: 'network_logs', rows: 2100000, columns: ['src_ip', 'dst_ip', 'port', 'protocol', 'bytes'] },
-      { name: 'alerts', rows: 45000, columns: ['alert_id', 'rule_id', 'severity', 'description', 'created_at'] },
-    ],
-    mongodb: [
-      { name: 'threat_indicators', rows: 500000, columns: ['_id', 'ioc_type', 'value', 'confidence', 'created'] },
-      { name: 'malware_samples', rows: 125000, columns: ['hash', 'family', 'detection_date', 'source'] },
-      { name: 'vulnerability_scans', rows: 75000, columns: ['target', 'vulnerabilities', 'scan_date', 'severity'] },
-    ],
-    mysql: [
-      { name: 'access_logs', rows: 950000, columns: ['id', 'user', 'timestamp', 'action', 'result'] },
-      { name: 'system_metrics', rows: 3200000, columns: ['metric_name', 'value', 'timestamp', 'host'] },
-    ],
-  };
 
   const databaseTypes = [
     { value: 'postgresql', label: 'PostgreSQL' },
@@ -743,52 +707,89 @@ const ConnectDatabase = () => {
 
     setIsConnecting(true);
     setConnectionStatus(null);
+    setPreviewTables([]);
 
-    // Simulate connection socket test
-    setTimeout(() => {
-      const success = Math.random() > 0.3; // Heuristic simulation
-      
-      if (success) {
+    try {
+      const res = await dbConnectionAPI.test(newConnection);
+      if (res.data && res.data.success) {
         setConnectionStatus('success');
-        setPreviewTables(mockTables[newConnection.type] || mockTables.postgresql);
-        showToast('CONNECTION_ESTABLISHED', 'Handshake completed successfully with remote datastore segment.', 'success');
+        setPreviewTables(res.data.tables || []);
+        showToast('CONNECTION_ESTABLISHED', 'Handshake completed successfully with remote datastore.', 'success');
       } else {
         setConnectionStatus('error');
-        showToast('HANDSHAKE_TIMEOUT', 'Remote database connection parameters failed to resolve. Check boundaries.', 'error');
+        showToast('HANDSHAKE_TIMEOUT', res.data?.message || 'Remote database connection parameters failed to resolve.', 'error');
       }
+    } catch (err) {
+      setConnectionStatus('error');
+      showToast('HANDSHAKE_TIMEOUT', err.response?.data?.message || 'Connection test failed. Check settings and drivers.', 'error');
+    } finally {
       setIsConnecting(false);
-    }, 2000);
+    }
   };
 
-  const handleSaveConnection = () => {
+  const handleSaveConnection = async () => {
     if (connectionStatus !== 'success') {
-      showToast('Action Blocked', 'Please execute a successful socket connection test before saving.', 'error');
+      showToast('Action Blocked', 'Please execute a successful connection test before saving.', 'error');
       return;
     }
 
-    const connection = {
-      id: Date.now(),
-      ...newConnection,
-      status: 'connected',
-      lastConnected: new Date().toLocaleString(),
-    };
+    try {
+      const payload = {
+        ...newConnection,
+        importedTables: Array.from(selectedTables),
+      };
 
-    setConnections([...connections, connection]);
-    setNewConnection({
-      name: '',
-      type: 'postgresql',
-      host: '',
-      port: '',
-      database: '',
-      username: '',
-      password: '',
-      ssl: false,
-    });
-    setConnectionStatus(null);
-    setPreviewTables([]);
-    setSelectedTables(new Set());
+      const res = await dbConnectionAPI.create(payload);
+      if (res.data && res.data.success) {
+        showToast('CONNECTION_REGISTERED', 'Custom database configuration active inside security parser.', 'success');
+        
+        // Refresh connection list
+        const listRes = await dbConnectionAPI.list();
+        if (listRes.data && listRes.data.success) {
+          setConnections(listRes.data.data);
+        }
 
-    showToast('CONNECTION_REGISTERED', 'Custom database configuration active inside security parser.', 'success');
+        setNewConnection({
+          name: '',
+          type: 'postgresql',
+          host: '',
+          port: '',
+          database: '',
+          username: '',
+          password: '',
+          ssl: false,
+        });
+        setConnectionStatus(null);
+        setPreviewTables([]);
+        setSelectedTables(new Set());
+      }
+    } catch (err) {
+      showToast('SAVE_FAILED', err.response?.data?.message || 'Failed to save database connection.', 'error');
+    }
+  };
+
+  const handleDeleteConnection = async (id) => {
+    try {
+      const res = await dbConnectionAPI.delete(id);
+      if (res.data && res.data.success) {
+        showToast('CONNECTION_REMOVED', 'Database configuration deleted.', 'warning');
+        setConnections(connections.filter(c => c._id !== id && c.id !== id));
+      }
+    } catch (err) {
+      showToast('DELETE_FAILED', 'Failed to remove connection.', 'error');
+    }
+  };
+
+  const handleSyncConnection = async (id) => {
+    try {
+      showToast('SYNC_TRIGGERED', 'Requesting log synchronization...', 'info');
+      const res = await dbConnectionAPI.sync(id);
+      if (res.data && res.data.success) {
+        showToast('SYNC_SUCCESSFUL', 'Log synchronization task running in background.', 'success');
+      }
+    } catch (err) {
+      showToast('SYNC_FAILED', 'Log sync trigger failed.', 'error');
+    }
   };
 
   const handleTableSelection = (tableName) => {
@@ -813,6 +814,7 @@ const ConnectDatabase = () => {
     setIsDownloadingBat(true);
     try {
       const res = await companyAPI.downloadIngestionBat();
+      // res.data is a Blob because we set responseType: 'blob' in api.js
       const blob = new Blob([res.data], { type: 'application/octet-stream' });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -822,9 +824,9 @@ const ConnectDatabase = () => {
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
-      showToast('DOWNLOAD_COMPLETE', 'Ingestion agent script downloaded. Deploy locally to stream logs.', 'success');
+      showToast('DOWNLOAD_COMPLETE', 'Bat file downloaded with your company API key. Run on any Windows PC to stream logs.', 'success');
     } catch (err) {
-      showToast('DOWNLOAD_FAILED', 'Failed to retrieve deployment batch execution file.', 'error');
+      showToast('DOWNLOAD_FAILED', 'Failed to download bat file. Ensure you have the correct permissions.', 'error');
     } finally {
       setIsDownloadingBat(false);
     }
@@ -909,6 +911,7 @@ const ConnectDatabase = () => {
                   <th className="th">Component</th>
                   <th className="th">Connection String</th>
                   <th className="th">Status</th>
+                  <th className="th" style={{ textAlign: 'center' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -920,9 +923,12 @@ const ConnectDatabase = () => {
                       {systemHealth.db.toUpperCase()}
                     </span>
                   </td>
+                  <td className="td" style={{ textAlign: 'center', color: 'var(--text-dim)', fontSize: '10px', fontFamily: 'var(--font-mono)' }}>
+                    SYSTEM MANAGED
+                  </td>
                 </tr>
                 {connections.map((conn) => (
-                  <tr key={conn.id} className="table-row">
+                  <tr key={conn._id || conn.id} className="table-row">
                     <td className="td" style={{ fontWeight: 'bold' }}>{conn.name}</td>
                     <td className="td" style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}>
                       {conn.type}://{conn.host}:{conn.port}/{conn.database}
@@ -931,6 +937,22 @@ const ConnectDatabase = () => {
                       <span className={`badge ${conn.status === 'connected' ? 'connected' : 'disconnected'}`}>
                         {conn.status.toUpperCase()}
                       </span>
+                    </td>
+                    <td className="td" style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
+                      <button
+                        onClick={() => handleSyncConnection(conn._id || conn.id)}
+                        className="btn btn-primary btn-sm"
+                        style={{ padding: '4px 8px' }}
+                      >
+                        SYNC
+                      </button>
+                      <button
+                        onClick={() => handleDeleteConnection(conn._id || conn.id)}
+                        className="btn btn-danger btn-sm"
+                        style={{ padding: '4px 8px' }}
+                      >
+                        DELETE
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -1169,6 +1191,33 @@ const ConnectDatabase = () => {
             )}
           </div>
 
+        </div>
+
+        {/* Multi-PC Ingestion Guide */}
+        <div className="panel" style={{ marginTop: '24px' }}>
+          <div className="panel-header">
+            <DownloadIcon size={18} style={{ color: 'var(--cyan)' }} />
+            <h2 className="panel-title">MULTI-PC LOG INGESTION — HOW IT WORKS</h2>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
+            {[
+              { step: '01', title: 'Download Bat File', desc: 'Click "DOWNLOAD INGESTION AGENT .BAT" above. The file contains your company\'s unique API key — it is pre-configured for your organization only.' },
+              { step: '02', title: 'Deploy to Any Windows PC', desc: 'Copy the same .bat file to as many Windows PCs as you want — all machines on your network. No configuration needed.' },
+              { step: '03', title: 'Run the Agent', desc: 'Double-click the .bat file on each PC. It collects System, Application, and Security Windows Event Logs every 30 seconds and sends them here.' },
+              { step: '04', title: 'View Logs by Machine', desc: 'All logs appear in the Logs page. Each log shows source.ip and source.hostname so you can filter by PC. L1/L2 analysts can view and search all logs.' },
+            ].map(item => (
+              <div key={item.step} style={{ background: 'rgba(0,200,255,0.04)', border: '1px solid rgba(0,200,255,0.12)', borderRadius: 10, padding: 18 }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 11, fontWeight: 700, color: 'var(--cyan)', marginBottom: 8, letterSpacing: '.1em' }}>STEP_{item.step}</div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', marginBottom: 6 }}>{item.title}</div>
+                <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.6, fontFamily: 'var(--font-mono)' }}>{item.desc}</div>
+              </div>
+            ))}
+          </div>
+
+          <div style={{ marginTop: 20, padding: '14px 16px', background: 'rgba(0,229,160,0.06)', border: '1px solid rgba(0,229,160,0.2)', borderRadius: 8, fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--green)', lineHeight: 1.7 }}>
+            <strong>KEY POINT:</strong> One bat file = one company API key = all logs go to your organization's dashboard. Give the same bat file to all PCs. L1/L2 analysts who log in will see all logs from all machines under their company account.
+          </div>
         </div>
 
         {/* Compliance footer block */}

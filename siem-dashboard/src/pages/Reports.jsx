@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { reportsAPI } from '../services/api';
 
 // ==========================================
 // HIGH-CONTRAST SECURE CUSTOM INLINE SVGS
@@ -98,13 +99,6 @@ const DownloadIcon = ({ className = "text-cyan-400", size = 14 }) => (
     <line x1="12" y1="15" x2="12" y2="3" />
   </svg>
 );
-
-// Fallbacks to prevent compilation bugs if APIs are externalized
-const reportsAPI = {
-  list: async () => ({ data: [] }),
-  generate: async (data) => console.log('Generating:', data),
-  getData: async (id) => ({ data: { id, sample: 'SIEM telemetry export' } })
-};
 
 // ==========================================
 // CENTRAL THEME STYLES INJECTION
@@ -543,13 +537,6 @@ const Reports = () => {
   const [timeRange, setTimeRange] = useState('24h');
   const [toasts, setToasts] = useState([]);
 
-  // Robust Presentation-Ready fallback reports data
-  const mockReports = [
-    { _id: 'rep-101', title: 'Perimeter Firewall Integrity Scan', timeRange: '24h', stats: { logCount: 45201, alertCount: 12 }, createdAt: new Date(Date.now() - 3600000).toISOString() },
-    { _id: 'rep-102', title: 'Weekly Domain Exfiltration Audit', timeRange: '7d', stats: { logCount: 284102, alertCount: 89 }, createdAt: new Date(Date.now() - 86400000).toISOString() },
-    { _id: 'rep-103', title: 'CIS Compliance Hardening Report', timeRange: '30d', stats: { logCount: 1420955, alertCount: 156 }, createdAt: new Date(Date.now() - 86400000 * 3).toISOString() }
-  ];
-
   // Sync state data
   useEffect(() => {
     fetchReports();
@@ -559,14 +546,9 @@ const Reports = () => {
     setIsLoading(true);
     try {
       const res = await reportsAPI.list();
-      if (res.data && res.data.length > 0) {
-        setReports(res.data);
-      } else {
-        setReports(mockReports);
-      }
+      setReports(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
-      console.error('Failed to contact backend reports service, loading fallback records.', err);
-      setReports(mockReports);
+      setReports([]);
     } finally {
       setIsLoading(false);
     }

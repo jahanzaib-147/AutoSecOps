@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { queryAPI, alertsAPI, dashboardsAPI } from '../services/api';
 
 // ── Icons ────────────────────────────────────────────────────────────────────
 const ShieldIcon = ({ size = 22, style = {} }) => (
@@ -236,109 +237,208 @@ function injectCSS() {
   }
 }
 
-// ── Mock data ─────────────────────────────────────────────────────────────────
-const mockData = {
-  alerts: [
-    { name: 'Critical', value: 24 }, { name: 'High', value: 89 },
-    { name: 'Medium', value: 156 }, { name: 'Low', value: 342 },
-  ],
-  logs: Array.from({ length: 24 }, (_, i) => ({ time: `${String(i).padStart(2,'0')}:00`, volume: Math.floor(Math.random() * 150000) + 70000 })),
-  threats: [
-    { name: 'Malware Exfil', count: 45 }, { name: 'Phishing', count: 32 },
-    { name: 'DDoS Strike', count: 18 }, { name: 'API Intrusion', count: 67 },
-  ],
-  users: Array.from({ length: 12 }, (_, i) => ({ date: `05/${String(i+1).padStart(2,'0')}`, active: Math.floor(Math.random() * 500) + 120 })),
+// ── Mock data removed ────────────────────────────────────────────────────────
+
+// ── Per-widget live data hook ─────────────────────────────────────────────────
+const useWidgetData = (widget) => {
+  const [data, setData] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const fetchData = useCallback(async () => {
+    try {
+      if (widget.dataSource === 'alerts') {
+        const res = await alertsAPI.getAlerts({ pageSize: 100 });
+        const rows = res?.data?.data || [];
+        // Group by severity
+        const groups = {};
+        rows.forEach(a => { groups[a.severity] = (groups[a.severity] || 0) + 1; });
+        setData(Object.entries(groups).map(([name, value]) => ({ name, value })));
+      } else if (widget.dataSource === 'logs') {
+        const res = await queryAPI.aggregate({
+          collection: 'logs',
+          pipeline: [
+            { '$group': { '_id': { '$dateToString': { format: '%H:00', date: '$timestamp' } }, 'volume': { '$sum': 1 } } },
+            { '$sort': { '_id': 1 } },
+            { '$project': { 'time': '$_id', 'volume': 1, '_id': 0 } }
+          ]
+        });
+        setData(res?.data?.data || []);
+      } else if (widget.dataSource === 'severity') {
+        const res = await queryAPI.aggregate({
+          collection: 'logs',
+          pipeline: [
+            { '$group': { '_id': '$severity', 'count': { '$sum': 1 } } },
+            { '$project': { 'name': '$_id', 'value': '$count', '_id': 0 } }
+          ]
+        });
+        setData(res?.data?.data || []);
+      } else if (widget.dataSource === 'sources') {
+        const res = await queryAPI.aggregate({
+          collection: 'logs',
+          pipeline: [
+            { '$group': { '_id': '$source.ip', 'count': { '$sum': 1 } } },
+            { '$sort': { 'count': -1 } },
+            { '$limit': 10 },
+            { '$project': { 'name': '$_id', 'value': '$count', '_id': 0 } }
+          ]
+        });
+        setData(res?.data?.data || []);
+      } else if (widget.dataSource === 'custom') {
+        const res = await queryAPI.aggregate({
+          collection: widget.collection || 'logs',
+          pipeline: widget.pipeline || []
+        });
+        const rows = res?.data?.data || res?.data?.results || res?.data || [];
+        const normalized = Array.isArray(rows) ? rows.map(item => {
+          const nameVal = item.name || item.time || (item._id && typeof item._id === 'string' ? item._id : JSON.stringify(item._id));
+          const val = item.value !== undefined ? item.value : (item.count !== undefined ? item.count : (item.volume !== undefined ? item.volume : 0));
+          return {
+            ...item,
+            name: nameVal || 'Item',
+            time: item.time || nameVal || '',
+            value: Number(val) || 0,
+            count: Number(val) || 0,
+            volume: Number(val) || 0
+          };
+        }) : [];
+        setData(normalized);
+      }
+    } catch (_) {
+      setData([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [widget.dataSource, widget.collection, widget.pipeline]);
+
+  useEffect(() => {
+    fetchData();
+    const interval = setInterval(fetchData, (widget.refreshInterval || 30) * 1000);
+    return () => clearInterval(interval);
+  }, [fetchData, widget.refreshInterval]);
+
+  return { data, isLoading };
 };
 
 // ── Widget renderers ──────────────────────────────────────────────────────────
+const SEV_COLORS = { critical: '#ff3b6e', high: '#ffb020', medium: '#00c8ff', low: '#00e5a0' };
+
 const WidgetContent = ({ widget }) => {
-  const data = mockData[widget.dataSource] || mockData.alerts;
-  const total = data.reduce((s, d) => s + (d.value || d.count || 0), 0);
+  const { data, isLoading } = useWidgetData(widget);
+
+  if (isLoading) return (
+    <div style={{ display:'flex',alignItems:'center',justifyContent:'center',height:100,fontFamily:'var(--font-mono)',fontSize:10,color:'var(--text-3)',letterSpacing:'.1em' }}>
+      FETCHING DATA...
+    </div>
+  );
+
+  if (!data || data.length === 0) return (
+    <div style={{ display:'flex',alignItems:'center',justifyContent:'center',height:100,fontFamily:'var(--font-mono)',fontSize:10,color:'var(--text-3)',letterSpacing:'.1em',textAlign:'center',padding:'0 12px' }}>
+      NO DATA — INGEST LOGS TO POPULATE
+    </div>
+  );
+
+  const total = data.reduce((s, d) => s + (Number(d.value) || Number(d.count) || Number(d.volume) || 0), 0);
 
   if (widget.type === 'kpi') return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '18px 0', height: '100%' }}>
+    <div style={{ display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'18px 0' }}>
       <div className="wc-kpi-val">{total.toLocaleString()}</div>
-      <div className="wc-kpi-tick">
-        <div className="live-dot" />
-        TICK: {widget.refreshInterval || 30}s
-      </div>
-    </div>
-  );
-
-  if (widget.type === 'line') return (
-    <div className="chart-bg">
-      <svg viewBox="0 0 440 130" style={{ width: '100%', height: 130 }}>
-        <defs>
-          <linearGradient id="lg1" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#00c8ff" stopOpacity=".25"/>
-            <stop offset="100%" stopColor="#00c8ff" stopOpacity="0"/>
-          </linearGradient>
-          <filter id="gf1"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-        </defs>
-        <line x1="0" y1="30" x2="440" y2="30" stroke="rgba(255,255,255,.04)" strokeWidth="1"/>
-        <line x1="0" y1="65" x2="440" y2="65" stroke="rgba(255,255,255,.04)" strokeWidth="1"/>
-        <line x1="0" y1="100" x2="440" y2="100" stroke="rgba(255,255,255,.04)" strokeWidth="1"/>
-        <path d="M0,115 C60,85 100,100 160,75 S260,45 320,50 S410,30 440,28 L440,130 L0,130 Z" fill="url(#lg1)"/>
-        <path d="M0,115 C60,85 100,100 160,75 S260,45 320,50 S410,30 440,28" fill="none" stroke="#00c8ff" strokeWidth="2.5" filter="url(#gf1)"/>
-        <circle cx="160" cy="75" r="4" fill="#00c8ff" stroke="#030610" strokeWidth="2"/>
-        <circle cx="320" cy="50" r="4" fill="#ff3b6e" stroke="#030610" strokeWidth="2"/>
-        <circle cx="440" cy="28" r="4" fill="#00c8ff" stroke="#030610" strokeWidth="2"/>
-      </svg>
-      <div className="chart-axis-row">
-        <span>00:00</span><span>08:00</span><span>16:00</span><span>NOW</span>
-      </div>
-    </div>
-  );
-
-  if (widget.type === 'bar') return (
-    <div className="chart-bg">
-      <svg viewBox="0 0 440 130" style={{ width: '100%', height: 130 }}>
-        {[
-          { x: 30, h: 90, c: '#00c8ff' }, { x: 95, h: 70, c: '#a855f7' },
-          { x: 160, h: 105, c: '#00c8ff' }, { x: 225, h: 50, c: '#a855f7' },
-          { x: 290, h: 80, c: '#00c8ff' }, { x: 355, h: 115, c: '#a855f7' },
-        ].map((b, i) => (
-          <g key={i}>
-            <rect x={b.x} y={130 - b.h} width="26" height={b.h} fill={b.c} opacity=".7" rx="3"/>
-            <rect x={b.x} y={130 - b.h} width="26" height="3" fill={b.c} rx="3"/>
-          </g>
+      <div style={{ display:'flex',gap:6,marginTop:10,flexWrap:'wrap',justifyContent:'center' }}>
+        {data.slice(0,4).map((d,i) => (
+          <span key={i} style={{ fontFamily:'var(--font-mono)',fontSize:9,color:SEV_COLORS[d.name]||'var(--text-2)',background:'rgba(0,200,255,.06)',border:'1px solid rgba(0,200,255,.15)',padding:'2px 8px',borderRadius:4 }}>
+            {String(d.name||'').toUpperCase()}: {d.value||d.count||0}
+          </span>
         ))}
-      </svg>
+      </div>
+      <div className="wc-kpi-tick"><div className="live-dot" />LIVE · {widget.refreshInterval||30}s</div>
     </div>
   );
 
-  if (widget.type === 'pie') return (
-    <div className="chart-bg" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 150 }}>
-      <div style={{ position: 'relative' }}>
-        <svg viewBox="0 0 36 36" style={{ width: 120, height: 120, transform: 'rotate(-90deg)' }}>
-          <circle cx="18" cy="18" r="15.915" fill="none" stroke="#0c1525" strokeWidth="3.5"/>
-          <circle cx="18" cy="18" r="15.915" fill="none" stroke="#ff3b6e" strokeWidth="3" strokeDasharray="30 100"/>
-          <circle cx="18" cy="18" r="15.915" fill="none" stroke="#ffb020" strokeWidth="3" strokeDasharray="25 100" strokeDashoffset="-30"/>
-          <circle cx="18" cy="18" r="15.915" fill="none" stroke="#00c8ff" strokeWidth="3" strokeDasharray="45 100" strokeDashoffset="-55"/>
+  if (widget.type === 'bar') {
+    const maxVal = Math.max(...data.map(d => Number(d.value||d.count||0)), 1);
+    const count = Math.min(data.length, 10);
+    const barW = Math.max(20, Math.floor(380 / count) - 6);
+    return (
+      <div className="chart-bg">
+        <svg viewBox="0 0 440 120" style={{ width:'100%',height:120 }}>
+          {data.slice(0,count).map((d,i) => {
+            const val = Number(d.value||d.count||0);
+            const h = Math.max(4, Math.round((val/maxVal)*100));
+            const x = i*(barW+6)+20;
+            const color = SEV_COLORS[d.name]||'#00c8ff';
+            return (
+              <g key={i}>
+                <rect x={x} y={120-h} width={barW} height={h} fill={color} opacity=".8" rx="3"/>
+                <text x={x+barW/2} y={118} textAnchor="middle" style={{ fontFamily:'var(--font-mono)',fontSize:7,fill:'var(--text-3)' }}>
+                  {String(d.name||'').slice(0,8).toUpperCase()}
+                </text>
+              </g>
+            );
+          })}
         </svg>
-        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-          <span style={{ fontSize: 16, fontWeight: 700, color: '#fff' }}>SEG</span>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-2)', letterSpacing: '.1em' }}>4 TYPES</span>
+      </div>
+    );
+  }
+
+  if (widget.type === 'line' || widget.type === 'area') {
+    const maxVal = Math.max(...data.map(d => Number(d.volume||d.value||d.count||0)), 1);
+    const W=440, H=120, pad=20;
+    const pts = data.map((d,i) => {
+      const x = pad + (i/Math.max(data.length-1,1))*(W-pad*2);
+      const y = H-pad - (Number(d.volume||d.value||d.count||0)/maxVal)*(H-pad*2);
+      return [x,y];
+    });
+    const pathD = pts.length>1 ? `M${pts.map(p=>p.join(',')).join(' L')}` : '';
+    const areaD = pathD ? `${pathD} L${pts[pts.length-1][0]},${H} L${pad},${H} Z` : '';
+    const color = widget.type==='area' ? '#a855f7' : '#00c8ff';
+    const gradId = widget.type==='area' ? 'wag' : 'wlg';
+    return (
+      <div className="chart-bg">
+        <svg viewBox={`0 0 ${W} ${H}`} style={{ width:'100%',height:H }}>
+          <defs>
+            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={color} stopOpacity=".3"/>
+              <stop offset="100%" stopColor={color} stopOpacity="0"/>
+            </linearGradient>
+          </defs>
+          {areaD && <path d={areaD} fill={`url(#${gradId})`}/>}
+          {pathD && <path d={pathD} fill="none" stroke={color} strokeWidth="2"/>}
+        </svg>
+        <div className="chart-axis-row">
+          {[data[0], data[Math.floor(data.length/2)], data[data.length-1]].filter(Boolean).map((d,i)=>(
+            <span key={i}>{d.time||d.name||''}</span>
+          ))}
         </div>
       </div>
-    </div>
-  );
+    );
+  }
 
-  if (widget.type === 'area') return (
-    <div className="chart-bg">
-      <svg viewBox="0 0 440 130" style={{ width: '100%', height: 130 }}>
-        <defs>
-          <linearGradient id="ag1" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#a855f7" stopOpacity=".35"/>
-            <stop offset="100%" stopColor="#a855f7" stopOpacity="0"/>
-          </linearGradient>
-          <filter id="gf2"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-        </defs>
-        <path d="M0,110 Q50,70 100,85 T200,40 T300,65 T440,45 L440,130 L0,130 Z" fill="url(#ag1)"/>
-        <path d="M0,110 Q50,70 100,85 T200,40 T300,65 T440,45" fill="none" stroke="#a855f7" strokeWidth="2.5" filter="url(#gf2)"/>
-      </svg>
-    </div>
-  );
+  if (widget.type === 'pie') {
+    const COLORS = ['#ff3b6e','#ffb020','#00c8ff','#00e5a0','#a855f7'];
+    let offset = 0;
+    return (
+      <div className="chart-bg" style={{ display:'flex',justifyContent:'center',alignItems:'center',gap:16 }}>
+        <svg viewBox="0 0 36 36" style={{ width:110,height:110,transform:'rotate(-90deg)',flexShrink:0 }}>
+          <circle cx="18" cy="18" r="15.915" fill="none" stroke="#0c1525" strokeWidth="3.5"/>
+          {data.slice(0,5).map((d,i) => {
+            const val = Number(d.value||d.count||0);
+            const pct = total>0 ? (val/total)*100 : 0;
+            const el = <circle key={i} cx="18" cy="18" r="15.915" fill="none" stroke={COLORS[i%COLORS.length]} strokeWidth="3" strokeDasharray={`${pct} 100`} strokeDashoffset={-offset}/>;
+            offset += pct;
+            return el;
+          })}
+        </svg>
+        <div style={{ display:'flex',flexDirection:'column',gap:5 }}>
+          {data.slice(0,5).map((d,i) => (
+            <div key={i} style={{ display:'flex',alignItems:'center',gap:6,fontFamily:'var(--font-mono)',fontSize:9 }}>
+              <div style={{ width:8,height:8,borderRadius:'50%',background:COLORS[i%COLORS.length],flexShrink:0 }}/>
+              <span style={{ color:'var(--text-2)' }}>{String(d.name||'').toUpperCase()}</span>
+              <span style={{ color:'#fff',fontWeight:700 }}>{d.value||d.count||0}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return null;
 };
@@ -347,6 +447,7 @@ const WidgetContent = ({ widget }) => {
 const CustomDashboard = () => {
   useEffect(() => { injectCSS(); }, []);
 
+  const [liveWidgetData] = useState(null); // unused - each widget fetches its own data
   const [isLarge, setIsLarge] = useState(window.innerWidth >= 1024);
   useEffect(() => {
     const h = () => setIsLarge(window.innerWidth >= 1024);
@@ -364,6 +465,24 @@ const CustomDashboard = () => {
     { id: 'w-2', title: 'Log Ingestion Timeline', type: 'line', dataSource: 'logs', span: 8, refreshInterval: 30 },
   ]);
 
+  // Load dashboard from backend
+  useEffect(() => {
+    const loadDashboard = async () => {
+      try {
+        const res = await dashboardsAPI.list();
+        if (res.data && res.data.items && res.data.items.length > 0) {
+          const latest = res.data.items[0];
+          if (latest.widgets && latest.widgets.length > 0) {
+            setWidgets(latest.widgets);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load saved dashboard layout:', err);
+      }
+    };
+    loadDashboard();
+  }, []);
+
   const [availableKPIs] = useState([
     { id: 'total_alerts', name: 'Total Alerts Map', field: 'alerts.count', aggregation: 'SUM' },
     { id: 'critical_alerts', name: 'Critical Incident Severity', field: 'alerts.severity', aggregation: 'COUNT' },
@@ -374,6 +493,20 @@ const CustomDashboard = () => {
   ]);
 
   const [newWidget, setNewWidget] = useState({ type: 'kpi', title: '', dataSource: 'alerts', refreshInterval: 30 });
+
+  // States for Custom KPI tab
+  const [customKpiName, setCustomKpiName] = useState('');
+  const [customKpiDesc, setCustomKpiDesc] = useState('');
+  const [customKpiField, setCustomKpiField] = useState('alerts.severity');
+  const [customKpiType, setCustomKpiType] = useState('kpi');
+
+  // States for Custom Query tab
+  const [customWidgetTitle, setCustomWidgetTitle] = useState('');
+  const [customWidgetType, setCustomWidgetType] = useState('kpi');
+  const [customWidgetCollection, setCustomWidgetCollection] = useState('logs');
+  const [customWidgetPipeline, setCustomWidgetPipeline] = useState('[\n  { "$group": { "_id": "$severity", "count": { "$sum": 1 } } }\n]');
+  const [customWidgetRefresh, setCustomWidgetRefresh] = useState(30);
+
   const [customQuery, setCustomQuery] = useState('');
   const [queryCollection, setQueryCollection] = useState('alerts');
   const [queryResults, setQueryResults] = useState([]);
@@ -399,6 +532,94 @@ const CustomDashboard = () => {
     showToast('WIDGET_DEPLOYED', 'New telemetry node active on workspace.', 'success');
   };
 
+  const handleAddCustomKpiWidget = () => {
+    if (!customKpiName.trim()) {
+      showToast('VALIDATION_ERROR', 'KPI requires a title identifier.', 'error');
+      return;
+    }
+
+    let coll = 'logs';
+    let pipe = [];
+
+    if (customKpiField.startsWith('alerts')) {
+      coll = 'alerts';
+    }
+
+    // Map field to pipeline
+    if (customKpiField === 'alerts.severity') {
+      pipe = [
+        { '$group': { '_id': '$severity', 'count': { '$sum': 1 } } }
+      ];
+    } else if (customKpiField === 'logs.source_ip') {
+      pipe = [
+        { '$group': { '_id': '$source.ip', 'count': { '$sum': 1 } } },
+        { '$sort': { 'count': -1 } },
+        { '$limit': 10 }
+      ];
+    } else if (customKpiField === 'users.login_status') {
+      coll = 'logs';
+      pipe = [
+        { '$match': { 'message': { '$regex': 'login|auth', '$options': 'i' } } },
+        { '$group': { '_id': '$severity', 'count': { '$sum': 1 } } }
+      ];
+    } else if (customKpiField === 'threats.type') {
+      coll = 'alerts';
+      pipe = [
+        { '$group': { '_id': '$title', 'count': { '$sum': 1 } } },
+        { '$sort': { 'count': -1 } },
+        { '$limit': 5 }
+      ];
+    } else {
+      pipe = [
+        { '$group': { '_id': '$severity', 'count': { '$sum': 1 } } }
+      ];
+    }
+
+    setWidgets(p => [...p, {
+      id: `w-${Date.now()}`,
+      title: customKpiName,
+      type: customKpiType,
+      dataSource: 'custom',
+      collection: coll,
+      pipeline: pipe,
+      span: customKpiType === 'kpi' ? 4 : 8,
+      refreshInterval: 30,
+    }]);
+
+    setIsSidebarOpen(false);
+    setCustomKpiName('');
+    showToast('WIDGET_DEPLOYED', 'Custom KPI node mapped and integrated.', 'success');
+  };
+
+  const handleAddCustomQueryWidget = () => {
+    if (!customWidgetTitle.trim()) {
+      showToast('VALIDATION_ERROR', 'Widget requires a title identifier.', 'error');
+      return;
+    }
+
+    try {
+      const pipeline = JSON.parse(customWidgetPipeline || '[]');
+      if (!Array.isArray(pipeline)) throw new Error('Pipeline must be a JSON array.');
+
+      setWidgets(p => [...p, {
+        id: `w-${Date.now()}`,
+        title: customWidgetTitle,
+        type: customWidgetType,
+        dataSource: 'custom',
+        collection: customWidgetCollection,
+        pipeline: pipeline,
+        span: customWidgetType === 'kpi' ? 4 : 8,
+        refreshInterval: customWidgetRefresh,
+      }]);
+
+      setIsSidebarOpen(false);
+      setCustomWidgetTitle('');
+      showToast('WIDGET_DEPLOYED', 'Custom query aggregation widget active.', 'success');
+    } catch (err) {
+      showToast('PARSE_ERROR', err.message, 'error');
+    }
+  };
+
   const handleDelete = (id) => {
     setWidgets(p => p.filter(w => w.id !== id));
     showToast('WIDGET_REMOVED', 'Node removed from workspace canvas.', 'warning');
@@ -408,7 +629,20 @@ const CustomDashboard = () => {
     setWidgets(p => p.map(w => w.id !== id ? w : { ...w, span: w.span === 4 ? 8 : w.span === 8 ? 12 : 4 }));
   };
 
-  const handleSave = () => showToast('STATE_SAVED', 'Canvas state committed to repository.', 'success');
+  const handleSave = async () => {
+    try {
+      showToast('SAVING_DASHBOARD', 'Saving active workspace configuration to server...', 'info');
+      await dashboardsAPI.create({
+        name: 'Security Operations Workspace',
+        description: 'Dynamically updated widgets dashboard',
+        widgets: widgets,
+        layout: {}
+      });
+      showToast('STATE_SAVED', 'Canvas state committed to database successfully.', 'success');
+    } catch (err) {
+      showToast('SAVE_FAILED', err.response?.data?.message || 'Failed to save layout to server.', 'error');
+    }
+  };
 
   const handleExport = () => {
     const blob = new Blob([JSON.stringify({ widgets, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
@@ -417,16 +651,23 @@ const CustomDashboard = () => {
     showToast('MANIFEST_EXPORTED', 'Workspace JSON manifest downloaded.', 'success');
   };
 
-  const executeQuery = () => {
+  // ── Remove unused liveWidgetData ───────────────────────────────────
+
+  // ── Execute real pipeline query ───────────────────────────────────────
+  const executeQuery = async () => {
     try {
-      const p = JSON.parse(customQuery || '[]');
-      if (!Array.isArray(p)) throw new Error('Pipeline must be a JSON array.');
-      setQueryResults([
-        { severity: 'critical', count: 12, detection: 'DDoS Strike' },
-        { severity: 'high', count: 24, detection: 'Trojan Exfil' },
-        { severity: 'medium', count: 48, detection: 'Phishing Inbound' },
-      ]);
-      showToast('PIPELINE_EXECUTED', '3 rows returned from cluster.', 'success');
+      const pipeline = JSON.parse(customQuery || '[]');
+      if (!Array.isArray(pipeline)) throw new Error('Pipeline must be a JSON array.');
+      showToast('PIPELINE_RUNNING', 'Sending query to cluster...', 'info');
+      const res = await queryAPI.aggregate({ collection: queryCollection, pipeline });
+      const rows = res?.data?.data || res?.data?.results || res?.data || [];
+      if (Array.isArray(rows) && rows.length > 0) {
+        setQueryResults(rows);
+        showToast('PIPELINE_EXECUTED', `${rows.length} row(s) returned from cluster.`, 'success');
+      } else {
+        setQueryResults([]);
+        showToast('PIPELINE_EXECUTED', 'Query returned 0 results.', 'info');
+      }
     } catch (e) {
       showToast('PARSE_ERROR', e.message, 'error');
     }
@@ -442,8 +683,10 @@ const CustomDashboard = () => {
   ];
 
   const dataSources = [
-    { v: 'alerts', l: 'SECURITY ALARMS' }, { v: 'logs', l: 'INGESTION LOGS' },
-    { v: 'threats', l: 'THREAT VECTORS' }, { v: 'users', l: 'PERSONNEL ACTIVITY' },
+    { v: 'alerts',   l: 'SECURITY ALARMS (alerts by severity)' },
+    { v: 'logs',     l: 'LOG TIMELINE (hourly volume)' },
+    { v: 'severity', l: 'LOG SEVERITY (breakdown)' },
+    { v: 'sources',  l: 'TOP SOURCE IPs' },
   ];
 
   const spanClass = (span) => span === 4 ? 'span4' : span === 8 ? 'span8' : 'span12';
@@ -571,7 +814,7 @@ const CustomDashboard = () => {
             </div>
 
             <div className="tab-row">
-              {[['quick', 'QUICK ADD'], ['custom', 'CUSTOM KPI'], ['templates', 'KPI TEMPLATES']].map(([v, l]) => (
+              {[['quick', 'QUICK ADD'], ['custom_kpi', 'CUSTOM KPI'], ['custom_query', 'CUSTOM QUERY'], ['templates', 'KPI TEMPLATES']].map(([v, l]) => (
                 <button key={v} className={`tab-btn ${activeTab === v ? 'tab-active' : 'tab-inactive'}`} onClick={() => setActiveTab(v)}>{l}</button>
               ))}
             </div>
@@ -611,29 +854,77 @@ const CustomDashboard = () => {
               </div>
             )}
 
-            {activeTab === 'custom' && (
+            {activeTab === 'custom_kpi' && (
               <div className="form-block">
                 <div className="form-group">
                   <label className="form-label">KPI_METRIC_NAME</label>
-                  <input className="form-input" type="text" placeholder="e.g., Domain Exfiltration Velocity" />
+                  <input className="form-input" type="text" placeholder="e.g., Domain Exfiltration Velocity" value={customKpiName} onChange={e => setCustomKpiName(e.target.value)} />
                 </div>
                 <div className="form-group">
                   <label className="form-label">SCHEMA_DESCRIPTION</label>
-                  <textarea className="form-textarea" rows={4} placeholder="Describe the telemetry objective constraints..." />
+                  <textarea className="form-textarea" rows={3} placeholder="Describe the telemetry objective constraints..." value={customKpiDesc} onChange={e => setCustomKpiDesc(e.target.value)} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">WIDGET_CHART_TYPE</label>
+                  <select className="form-select" value={customKpiType} onChange={e => setCustomKpiType(e.target.value)}>
+                    <option style={{ background: '#090d16' }} value="kpi">KPI NUMERIC VALUE</option>
+                    <option style={{ background: '#090d16' }} value="pie">PIE DISTRIBUTION</option>
+                    <option style={{ background: '#090d16' }} value="bar">BAR CHART</option>
+                  </select>
                 </div>
                 <div className="form-group">
                   <label className="form-label">TARGET_CLUSTER_FIELD</label>
-                  <select className="form-select">
-                    <option style={{ background: '#090d16' }} value="">SELECT SCHEMATIC FIELD</option>
-                    <option style={{ background: '#090d16' }} value="alerts.severity">ALARM_SEVERITY_LEVEL</option>
-                    <option style={{ background: '#090d16' }} value="logs.source_ip">SOURCE_IPV4_VECTORS</option>
-                    <option style={{ background: '#090d16' }} value="users.login_status">LOGIN_OPERATOR_STATUS</option>
-                    <option style={{ background: '#090d16' }} value="threats.type">THREAT_SIGNATURE_TYPE</option>
+                  <select className="form-select" value={customKpiField} onChange={e => setCustomKpiField(e.target.value)}>
+                    <option style={{ background: '#090d16' }} value="alerts.severity">ALARM_SEVERITY_LEVEL (ALERTS)</option>
+                    <option style={{ background: '#090d16' }} value="logs.source_ip">SOURCE_IPV4_VECTORS (LOGS)</option>
+                    <option style={{ background: '#090d16' }} value="users.login_status">LOGIN_OPERATOR_STATUS (LOGS)</option>
+                    <option style={{ background: '#090d16' }} value="threats.type">THREAT_SIGNATURE_TYPE (ALERTS)</option>
                   </select>
                 </div>
                 <div className="divider" />
-                <button className="btn btn-green btn-block" onClick={() => showToast('KPI_CREATED', 'Custom KPI schema compiled.', 'success')}>
+                <button className="btn btn-green btn-block" onClick={handleAddCustomKpiWidget}>
                   COMPILE CUSTOM KPI NODE
+                </button>
+              </div>
+            )}
+
+            {activeTab === 'custom_query' && (
+              <div className="form-block">
+                <div className="form-group">
+                  <label className="form-label">WIDGET_TITLE</label>
+                  <input className="form-input" type="text" placeholder="e.g., Auth Failures by Host" value={customWidgetTitle} onChange={e => setCustomWidgetTitle(e.target.value)} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">TARGET_COLLECTION</label>
+                  <select className="form-select" value={customWidgetCollection} onChange={e => setCustomWidgetCollection(e.target.value)}>
+                    <option value="logs" style={{ background: '#090d16' }}>RAW SYSTEM LOGS</option>
+                    <option value="alerts" style={{ background: '#090d16' }}>SECURITY ALARMS</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">WIDGET_CHART_TYPE</label>
+                  <select className="form-select" value={customWidgetType} onChange={e => setCustomWidgetType(e.target.value)}>
+                    {chartTypes.map(t => <option key={t.v} value={t.v} style={{ background: '#090d16' }}>{t.l}</option>)}
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">MONGO_AGGREGATION_PIPELINE (JSON)</label>
+                  <textarea
+                    className="form-textarea"
+                    rows={6}
+                    style={{ color: 'var(--cyan)', fontFamily: 'var(--font-mono)' }}
+                    placeholder={`[\n  { "$group": { "_id": "$severity", "count": { "$sum": 1 } } }\n]`}
+                    value={customWidgetPipeline}
+                    onChange={e => setCustomWidgetPipeline(e.target.value)}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">REFRESH_TICK_INTERVAL (SEC)</label>
+                  <input className="form-input" type="number" min="5" value={customWidgetRefresh} onChange={e => setCustomWidgetRefresh(parseInt(e.target.value) || 30)} />
+                </div>
+                <div className="divider" />
+                <button className="btn btn-cyan btn-block" onClick={handleAddCustomQueryWidget}>
+                  <PlusIcon size={13} />COMPILE & ADD CUSTOM QUERY WIDGET
                 </button>
               </div>
             )}

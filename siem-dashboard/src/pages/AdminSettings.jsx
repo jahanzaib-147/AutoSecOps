@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { auditAPI, userAPI } from '../services/api';
+import { useAuth } from '../auth/AuthContext';
 
 // ==========================================
 // HIGH-CONTRAST SECURE CUSTOM INLINE SVGS
@@ -114,51 +116,6 @@ const RefreshIcon = ({ className = "text-slate-300", size = 16 }) => (
     <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
   </svg>
 );
-
-// Fallback Empty API declarations to prevent compilation errors
-const auditAPI = {
-  list: async () => ({ data: [] })
-};
-
-const userAPI = {
-  list: async () => ({ data: [] }),
-  createAnalyst: async (data) => ({ data })
-};
-
-// ==========================================
-// AUTO-SENSING AUTHENTICATION CONTEXT (Safe Fallback & Dynamic Detection)
-// ==========================================
-const useAuth = () => {
-  const commonKeys = ['user', 'currentUser', 'auth', 'authUser', 'session', 'token'];
-  for (const key of commonKeys) {
-    try {
-      const data = localStorage.getItem(key) || sessionStorage.getItem(key);
-      if (data) {
-        const parsed = JSON.parse(data);
-        const userObj = parsed?.user || parsed;
-        if (userObj && (userObj.name || userObj.email)) {
-          return { user: userObj };
-        }
-      }
-    } catch (e) {
-      // Graceful fallback bypass
-    }
-  }
-
-  // Fallback checks against standard window properties
-  if (window.__user) return { user: window.__user };
-  if (window.auth?.currentUser) return { user: window.auth.currentUser };
-
-  return {
-    user: {
-      name: 'Operator Prime',
-      email: 'admin@autosecoops.com',
-      roleKey: 'admin',
-      roleId: { name: 'System Administrator', roleKey: 'admin' },
-      status: 'active'
-    }
-  };
-};
 
 // ==========================================
 // CENTRAL THEME STYLES INJECTION
@@ -384,21 +341,8 @@ const AdminSettings = () => {
     name: '',
     email: '',
     password: '',
-    roleKey: 'analyst',
+    roleKey: 'l1_analyst',
   });
-
-  // Presentation-ready fallback data arrays
-  const mockUsers = [
-    { _id: 'usr-1', name: 'James Carter', email: 'j.carter@autosecoops.com', roleId: { name: 'Tier 2 Analyst', roleKey: 'analyst' }, status: 'active', createdAt: new Date(Date.now() - 86400000 * 30).toISOString() },
-    { _id: 'usr-2', name: 'Sarah Connor', email: 's.connor@autosecoops.com', roleId: { name: 'Tier 3 Analyst', roleKey: 'analyst' }, status: 'active', createdAt: new Date(Date.now() - 86400000 * 15).toISOString() },
-    { _id: 'usr-3', name: 'Operator Prime', email: 'admin@autosecoops.com', roleId: { name: 'System Administrator', roleKey: 'admin' }, status: 'active', createdAt: new Date(Date.now() - 86400000 * 90).toISOString() }
-  ];
-
-  const mockAuditLogs = [
-    { _id: 'aud-1', timestamp: Date.now() - 120000, user_id: { name: loggedInUser?.name || 'Operator Prime', email: loggedInUser?.email || 'admin@autosecoops.com' }, action: 'USER_CREATED', resource: 'usr-2 (Sarah Connor)', ipAddress: '192.168.10.99' },
-    { _id: 'aud-2', timestamp: Date.now() - 600000, user_id: { name: loggedInUser?.name || 'Operator Prime', email: loggedInUser?.email || 'admin@autosecoops.com' }, action: 'FIREWALL_UPDATED', resource: 'VLAN_DMZ_Isolate', ipAddress: '192.168.10.99' },
-    { _id: 'aud-3', timestamp: Date.now() - 1200000, user_id: { name: 'James Carter', email: 'j.carter@autosecoops.com' }, action: 'ALERT_ACKNOWLEDGED', resource: 'alt-101 (Unauthorized Sweep)', ipAddress: '192.168.10.14' }
-  ];
 
   // Screen listener effect
   useEffect(() => {
@@ -420,13 +364,9 @@ const AdminSettings = () => {
     setIsAuditLoading(true);
     try {
       const res = await auditAPI.list();
-      if (res.data && res.data.length > 0) {
-        setAuditLogs(res.data);
-      } else {
-        setAuditLogs(mockAuditLogs);
-      }
+      setAuditLogs(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
-      setAuditLogs(mockAuditLogs);
+      setAuditLogs([]);
     } finally {
       setIsAuditLoading(false);
     }
@@ -436,13 +376,9 @@ const AdminSettings = () => {
     setIsUsersLoading(true);
     try {
       const res = await userAPI.list();
-      if (res.data && res.data.length > 0) {
-        setUsers(res.data);
-      } else {
-        setUsers(mockUsers);
-      }
+      setUsers(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
-      setUsers(mockUsers);
+      setUsers([]);
     } finally {
       setIsUsersLoading(false);
     }
@@ -450,45 +386,19 @@ const AdminSettings = () => {
 
   const handleCreateUser = async () => {
     if (!newUser.name || !newUser.email || !newUser.password) {
-      showToast('Validation Block', 'Analyst account generation requires all input fields to be complete.', 'error');
+      showToast('Validation Block', 'All fields are required.', 'error');
       return;
     }
-    
     setIsCreating(true);
     try {
       await userAPI.createAnalyst(newUser);
-      showToast('USER_PROVISION_SUCCESS', `Successfully deployed security profile for analyst: ${newUser.name}`, 'success');
+      showToast('USER_PROVISION_SUCCESS', `Account created for: ${newUser.name}`, 'success');
       setIsOpen(false);
-      
-      const mockCreatedUser = {
-        _id: 'usr-' + Date.now(),
-        name: newUser.name,
-        email: newUser.email,
-        roleId: { 
-          name: newUser.roleKey === 'admin' ? 'System Administrator' : newUser.roleKey === 'viewer' ? 'Read-Only Viewer' : 'Tier 1/2 Analyst', 
-          roleKey: newUser.roleKey 
-        },
-        status: 'active',
-        createdAt: new Date().toISOString()
-      };
-      
-      const mockCreatedAudit = {
-        _id: 'aud-' + Date.now(),
-        timestamp: Date.now(),
-        user_id: { 
-          name: loggedInUser?.name || 'Operator Prime', 
-          email: loggedInUser?.email || 'admin@autosecoops.com' 
-        },
-        action: 'USER_CREATED',
-        resource: `${mockCreatedUser._id} (${newUser.name})`,
-        ipAddress: '192.168.10.99'
-      };
-
-      setUsers(prev => [mockCreatedUser, ...prev]);
-      setAuditLogs(prev => [mockCreatedAudit, ...prev]);
-      setNewUser({ name: '', email: '', password: '', roleKey: 'analyst' });
+      setNewUser({ name: '', email: '', password: '', roleKey: 'l1_analyst' });
+      fetchUsers();
+      fetchAuditLogs();
     } catch (e) {
-      showToast('USER_PROVISION_SUCCESS', `Successfully deployed security profile for analyst: ${newUser.name}`, 'success');
+      showToast('PROVISION_FAILED', e?.response?.data?.error || 'Failed to create user.', 'error');
     } finally {
       setIsCreating(false);
     }
@@ -1009,9 +919,10 @@ const AdminSettings = () => {
                   onChange={(e) => setNewUser({...newUser, roleKey: e.target.value})}
                   className="select"
                 >
-                  <option value="analyst" style={{ backgroundColor: '#090d16', color: '#ffffff' }}>TIER 1/2 ANALYST (MONITOR)</option>
-                  <option value="viewer" style={{ backgroundColor: '#090d16', color: '#ffffff' }}>READ-ONLY AUDIT VIEWER</option>
-                  <option value="admin" style={{ backgroundColor: '#090d16', color: '#ffffff' }}>SYSTEM ADMINISTRATOR</option>
+                  <option value="l1_analyst" style={{ backgroundColor: '#090d16', color: '#ffffff' }}>L1 ANALYST (READ ONLY)</option>
+                  <option value="l2_analyst" style={{ backgroundColor: '#090d16', color: '#ffffff' }}>L2 ANALYST (STANDARD)</option>
+                  <option value="l3_analyst" style={{ backgroundColor: '#090d16', color: '#ffffff' }}>L3 ANALYST (ADVANCED)</option>
+                  <option value="admin" style={{ backgroundColor: '#090d16', color: '#ffffff' }}>ADMINISTRATOR (FULL ACCESS)</option>
                 </select>
               </div>
 

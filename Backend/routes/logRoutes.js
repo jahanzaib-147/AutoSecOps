@@ -3,8 +3,11 @@ const { z } = require('zod');
 
 const { Log } = require('../models/Log');
 const { requireAuth } = require('../middleware/auth');
+const { requirePermission } = require('../middleware/rbac');
 const { findCompanyByApiKey } = require('../services/companyService');
 const { processLogsAgainstRules } = require('../services/ruleEngineService');
+const { pushEvent } = require('../services/sseService');
+const geoip = require('geoip-lite');
 
 const ingestSchema = z.object({
   api_key: z.string().min(10),
@@ -61,12 +64,21 @@ function logRoutes() {
         });
       }
 
-      const docs = parsed.logs.map((l) => ({
+      const docs = parsed.logs.map((l) => {
+        const sourceIp = (l.source?.ip) || req.ip || '';
+        const geo = geoip.lookup(sourceIp);
+        const isPrivate = /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|127\.)/.test(sourceIp);
+        const enrichedSource = {
+          ...(l.source || { ip: sourceIp }),
+          country: geo?.country || (isPrivate ? 'LAN' : 'Unknown'),
+          city: geo?.city || (isPrivate ? (l.source?.hostname || sourceIp) : 'Unknown'),
+        };
+        return {
         company_id: company._id,
         timestamp: parseTimestamp(l.timestamp),
         severity: normalizeSeverity(l.severity),
         message: l.message || 'System Event (No description provided)',
-        source: l.source || { ip: req.ip },
+        source: enrichedSource,
         destination: l.destination || {},
         event: l.event || {},
         protocol: l.protocol,
@@ -76,12 +88,24 @@ function logRoutes() {
         correlationId: l.correlationId,
         rawData: l.rawData ?? l,
         ingestedAt: new Date(),
-      }));
+        };
+      });
 
       console.log(`[Log Ingestion] SUCCESS: Storing ${docs.length} logs for ${company.name}`);
       const result = await Log.insertMany(docs, { ordered: false });
       const insertedCount = result.length || result.insertedCount || docs.length;
       
+      // Push new logs to SSE clients
+      docs.forEach(doc => pushEvent(company._id, 'log', {
+        _id: doc._id,
+        timestamp: doc.timestamp,
+        severity: doc.severity,
+        message: doc.message,
+        source: doc.source,
+        destination: doc.destination,
+        event: doc.event,
+      }));
+
       // Fire-and-forget: Pass to async Rule Engine for Alert generation
       processLogsAgainstRules(company._id, docs).catch(err => console.error('[Rule Engine Hand-off Error]', err));
 
@@ -92,7 +116,7 @@ function logRoutes() {
     }
   });
 
-  router.get('/', requireAuth, async (req, res, next) => {
+  router.get('/', requireAuth, requirePermission('logs:read'), async (req, res, next) => {
     try {
       const page = Math.max(1, Number(req.query.page || 1));
       const limit = Math.min(100, Math.max(1, Number(req.query.limit || 10)));
@@ -124,7 +148,60 @@ function logRoutes() {
     }
   });
 
-  router.get('/:id', requireAuth, async (req, res, next) => {
+  // GET /api/logs/timeline?range=24h
+  router.get('/timeline', requireAuth, requirePermission('logs:read'), async (req, res, next) => {
+    try {
+      const hours = req.query.range === '7d' ? 168 : req.query.range === '30d' ? 720 : 24;
+      const since = new Date(Date.now() - hours * 3600 * 1000);
+
+      const rows = await Log.aggregate([
+        { $match: { company_id: req.auth.company_id, timestamp: { $gte: since } } },
+        { $group: {
+          _id: { y: { $year: '$timestamp' }, m: { $month: '$timestamp' }, d: { $dayOfMonth: '$timestamp' }, h: { $hour: '$timestamp' } },
+          volume: { $sum: 1 },
+        }},
+        { $sort: { '_id.y': 1, '_id.m': 1, '_id.d': 1, '_id.h': 1 } },
+      ]);
+
+      const byKey = new Map(rows.map(r => [`${r._id.y}-${r._id.m}-${r._id.d}-${r._id.h}`, r.volume]));
+      const now = new Date();
+      const points = [];
+      for (let i = hours - 1; i >= 0; i--) {
+        const t = new Date(now.getTime() - i * 3600 * 1000);
+        t.setMinutes(0, 0, 0);
+        const key = `${t.getFullYear()}-${t.getMonth() + 1}-${t.getDate()}-${t.getHours()}`;
+        points.push({ time: `${String(t.getHours()).padStart(2,'0')}:00`, volume: byKey.get(key) || 0 });
+      }
+      res.json({ data: points });
+    } catch (err) { next(err); }
+  });
+
+  // GET /api/logs/severity?range=24h
+  router.get('/severity', requireAuth, requirePermission('logs:read'), async (req, res, next) => {
+    try {
+      const hours = req.query.range === '7d' ? 168 : req.query.range === '30d' ? 720 : 24;
+      const since = new Date(Date.now() - hours * 3600 * 1000);
+
+      const rows = await Log.aggregate([
+        { $match: { company_id: req.auth.company_id, timestamp: { $gte: since } } },
+        { $group: { _id: '$severity', count: { $sum: 1 } } },
+      ]);
+
+      const by = Object.fromEntries(rows.map(r => [r._id, r.count]));
+      const total = rows.reduce((s, r) => s + r.count, 0);
+      res.json({
+        data: {
+          critical: by.critical || 0,
+          high: by.high || 0,
+          medium: by.medium || 0,
+          low: by.low || 0,
+          total,
+        }
+      });
+    } catch (err) { next(err); }
+  });
+
+  router.get('/:id', requireAuth, requirePermission('logs:read'), async (req, res, next) => {
     try {
       const log = await Log.findOne({ _id: req.params.id, company_id: req.auth.company_id }).lean();
       if (!log) {

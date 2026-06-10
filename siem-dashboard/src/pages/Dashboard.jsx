@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { dashboardAPI, alertsAPI, logsAPI, createSSEStream } from '../services/api';
 
 const ShieldIcon = ({ size = 20, style = {} }) => (
   <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={style}>
@@ -944,9 +945,13 @@ const SparkLine = ({ color, accent }) => {
 const Dashboard = () => {
   useEffect(() => { injectCSS(); }, []);
 
-  const [liveVolume, setLiveVolume] = useState(45201);
-  const [activeAlarms, setActiveAlarms] = useState(12);
-  const [sysHealth, setSysHealth] = useState(98.4);
+  const [liveVolume, setLiveVolume] = useState(0);
+  const [activeAlarms, setActiveAlarms] = useState(0);
+  const [sysHealth, setSysHealth] = useState(0);
+  const [uniqueIPs, setUniqueIPs] = useState(0);
+  const [topSources, setTopSources] = useState([]);
+  const [timeline, setTimeline] = useState([]);
+  const [severity, setSeverity] = useState({ critical: 0, high: 0, medium: 0, low: 0, total: 0 });
   const [isSyncing, setIsSyncing] = useState(false);
   const [activeTab, setActiveTab] = useState('logs');
   const [toasts, setToasts] = useState([]);
@@ -972,11 +977,63 @@ const Dashboard = () => {
     { from: 'db_server', to: 'analyst_ws', critical: false },
   ];
 
+  // ── Real data fetch – Dashboard KPIs + Charts ──────────────────────
   useEffect(() => {
-    const t = setInterval(() => {
-      setLiveVolume(prev => prev + Math.floor(Math.random() * 60) - 30);
-    }, 2500);
-    return () => clearInterval(t);
+    let cancelled = false;
+
+    const fetchAll = async () => {
+      try {
+        const [summaryRes, alertsRes, sourcesRes, timelineRes, severityRes] = await Promise.allSettled([
+          dashboardAPI.getSummary(),
+          alertsAPI.getAlerts({ pageSize: 1 }),
+          dashboardAPI.getTopSources(5),
+          logsAPI.getTimeline('24h'),
+          logsAPI.getSeverity('24h'),
+        ]);
+
+        if (cancelled) return;
+
+        if (summaryRes.status === 'fulfilled') {
+          const s = summaryRes.value?.data;
+          if (s?.logVolume != null)    setLiveVolume(Number(s.logVolume));
+          if (s?.systemHealth != null) setSysHealth(s.systemHealth);
+          if (s?.uniqueSources != null) setUniqueIPs(s.uniqueSources);
+        }
+        if (alertsRes.status === 'fulfilled') {
+          const a = alertsRes.value?.data;
+          const tot = a?.total ?? a?.count ?? null;
+          if (tot != null) setActiveAlarms(tot);
+        }
+        if (sourcesRes.status === 'fulfilled') {
+          setTopSources(Array.isArray(sourcesRes.value?.data) ? sourcesRes.value.data : []);
+        }
+        if (timelineRes.status === 'fulfilled') {
+          const pts = timelineRes.value?.data?.data;
+          if (Array.isArray(pts) && pts.length > 0) setTimeline(pts);
+        }
+        if (severityRes.status === 'fulfilled') {
+          const sv = severityRes.value?.data?.data;
+          if (sv) setSeverity(sv);
+        }
+      } catch (_) {}
+    };
+
+    fetchAll();
+    const t = setInterval(fetchAll, 30000);
+    return () => { cancelled = true; clearInterval(t); };
+  }, []);
+
+  // SSE: update KPIs instantly on new log/alert
+  useEffect(() => {
+    const es = createSSEStream(
+      () => {
+        setLiveVolume(v => v + 1);
+      },
+      () => {
+        setActiveAlarms(v => v + 1);
+      }
+    );
+    return () => es.close();
   }, []);
 
   const showToast = (title, message, type = 'info') => {
@@ -1266,7 +1323,7 @@ const Dashboard = () => {
             </div>
             <div className="metric-label">Threat Vector Source IPs</div>
             <div style={{ display: 'flex', alignItems: 'baseline' }}>
-              <span className="metric-value">184</span>
+              <span className="metric-value">{uniqueIPs}</span>
               <span className="metric-sub amber">&nbsp;IPs</span>
             </div>
             <SparkLine color={SPARKLINES.amber} accent="var(--amber)" />
@@ -1299,40 +1356,57 @@ const Dashboard = () => {
             </div>
 
             <div className="chart-area">
-              <svg viewBox="0 0 560 140" style={{ width: '100%', height: '160px' }}>
-                <defs>
-                  <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#00c8ff" stopOpacity="0.25" />
-                    <stop offset="100%" stopColor="#00c8ff" stopOpacity="0" />
-                  </linearGradient>
-                  <filter id="glow">
-                    <feGaussianBlur stdDeviation="2" result="blur" />
-                    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-                  </filter>
-                </defs>
-                <line x1="0" y1="35" x2="560" y2="35" stroke="rgba(255,255,255,0.04)" strokeWidth="1" />
-                <line x1="0" y1="70" x2="560" y2="70" stroke="rgba(255,255,255,0.04)" strokeWidth="1" />
-                <line x1="0" y1="105" x2="560" y2="105" stroke="rgba(255,255,255,0.04)" strokeWidth="1" />
-                <path
-                  d="M0,115 C60,90 100,105 160,80 S260,50 320,55 S420,35 480,25 S540,22 560,28 L560,140 L0,140 Z"
-                  fill="url(#areaGrad)"
-                />
-                <path
-                  d="M0,115 C60,90 100,105 160,80 S260,50 320,55 S420,35 480,25 S540,22 560,28"
-                  fill="none"
-                  stroke="#00c8ff"
-                  strokeWidth="2"
-                  filter="url(#glow)"
-                />
-                {/* Anomaly spike */}
-                <path d="M320,55 L310,20 L320,10 L330,20 L320,55" fill="rgba(255,59,110,0.15)" stroke="rgba(255,59,110,0.6)" strokeWidth="1" />
-                <circle cx="160" cy="80" r="4" fill="#00c8ff" stroke="#030610" strokeWidth="2" />
-                <circle cx="320" cy="55" r="4" fill="#ff3b6e" stroke="#030610" strokeWidth="2" />
-                <circle cx="480" cy="25" r="4" fill="#00c8ff" stroke="#030610" strokeWidth="2" />
-                <text x="316" y="7" fill="#ff3b6e" fontSize="8" fontFamily="JetBrains Mono" textAnchor="middle">SPIKE</text>
-              </svg>
+              {(() => {
+                const pts = timeline.length > 0 ? timeline : [];
+                if (pts.length === 0) return (
+                  <div style={{ height: 160, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-dim)' }}>AWAITING LOG DATA...</div>
+                );
+                const W = 560, H = 140, pad = 10;
+                const maxV = Math.max(...pts.map(p => p.volume), 1);
+                const coords = pts.map((p, i) => ({
+                  x: pad + (i / (pts.length - 1 || 1)) * (W - pad * 2),
+                  y: H - pad - (p.volume / maxV) * (H - pad * 2),
+                }));
+                const lineD = coords.length > 1 ? `M${coords.map(c => `${c.x},${c.y}`).join(' L')}` : '';
+                const areaD = lineD ? `${lineD} L${coords[coords.length-1].x},${H} L${pad},${H} Z` : '';
+                // find spike (max volume point)
+                const maxIdx = pts.reduce((mi, p, i, a) => p.volume > a[mi].volume ? i : mi, 0);
+                const showLabels = [0, Math.floor(pts.length / 4), Math.floor(pts.length / 2), Math.floor(pts.length * 3 / 4), pts.length - 1];
+                return (
+                  <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: '160px' }}>
+                    <defs>
+                      <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#00c8ff" stopOpacity="0.25" />
+                        <stop offset="100%" stopColor="#00c8ff" stopOpacity="0" />
+                      </linearGradient>
+                      <filter id="glow">
+                        <feGaussianBlur stdDeviation="2" result="blur" />
+                        <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                      </filter>
+                    </defs>
+                    <line x1="0" y1={H*0.25} x2={W} y2={H*0.25} stroke="rgba(255,255,255,0.04)" strokeWidth="1" />
+                    <line x1="0" y1={H*0.5}  x2={W} y2={H*0.5}  stroke="rgba(255,255,255,0.04)" strokeWidth="1" />
+                    <line x1="0" y1={H*0.75} x2={W} y2={H*0.75} stroke="rgba(255,255,255,0.04)" strokeWidth="1" />
+                    {areaD && <path d={areaD} fill="url(#areaGrad)" />}
+                    {lineD && <path d={lineD} fill="none" stroke="#00c8ff" strokeWidth="2" filter="url(#glow)" />}
+                    {coords[maxIdx] && pts[maxIdx]?.volume > 0 && (
+                      <>
+                        <circle cx={coords[maxIdx].x} cy={coords[maxIdx].y} r="4" fill="#ff3b6e" stroke="#030610" strokeWidth="2" />
+                        <text x={coords[maxIdx].x} y={coords[maxIdx].y - 8} fill="#ff3b6e" fontSize="8" fontFamily="JetBrains Mono" textAnchor="middle">PEAK:{pts[maxIdx].volume}</text>
+                      </>
+                    )}
+                    {coords[coords.length - 1] && (
+                      <circle cx={coords[coords.length-1].x} cy={coords[coords.length-1].y} r="4" fill="#00c8ff" stroke="#030610" strokeWidth="2" />
+                    )}
+                  </svg>
+                );
+              })()}
               <div className="chart-axis">
-                <span>00:00 UTC</span><span>06:00 UTC</span><span>12:00 UTC</span><span>18:00 UTC</span><span>CURRENT</span>
+                {timeline.length > 0
+                  ? [timeline[0], timeline[Math.floor(timeline.length/4)], timeline[Math.floor(timeline.length/2)], timeline[Math.floor(timeline.length*3/4)], timeline[timeline.length-1]]
+                      .filter(Boolean).map((p, i) => <span key={i}>{p.time}</span>)
+                  : ['00:00','06:00','12:00','18:00','NOW'].map(t => <span key={t}>{t}</span>)
+                }
               </div>
             </div>
           </div>
@@ -1345,31 +1419,50 @@ const Dashboard = () => {
             <div className="panel-sub">MITRE ATT&CK framework signatures</div>
 
             <div className="donut-wrap">
-              <svg viewBox="0 0 36 36" style={{ width: 140, height: 140, transform: 'rotate(-90deg)' }}>
-                <circle cx="18" cy="18" r="15.915" fill="none" stroke="#0c1525" strokeWidth="3.5" />
-                <circle cx="18" cy="18" r="15.915" fill="none" stroke="#00e5a0" strokeWidth="3" strokeDasharray="48 100" strokeDashoffset="0" />
-                <circle cx="18" cy="18" r="15.915" fill="none" stroke="#3b82f6" strokeWidth="3" strokeDasharray="24 100" strokeDashoffset="-48" />
-                <circle cx="18" cy="18" r="15.915" fill="none" stroke="#ffb020" strokeWidth="3" strokeDasharray="10 100" strokeDashoffset="-72" />
-                <circle cx="18" cy="18" r="15.915" fill="none" stroke="#ff3b6e" strokeWidth="3" strokeDasharray="4 100" strokeDashoffset="-82" />
-              </svg>
+              {(() => {
+                const total = severity.total || 1;
+                const SEV = [
+                  { key: 'low',      color: '#00e5a0', pct: (severity.low      / total) * 100 },
+                  { key: 'medium',   color: '#3b82f6', pct: (severity.medium   / total) * 100 },
+                  { key: 'high',     color: '#ffb020', pct: (severity.high     / total) * 100 },
+                  { key: 'critical', color: '#ff3b6e', pct: (severity.critical / total) * 100 },
+                ];
+                let offset = 0;
+                return (
+                  <svg viewBox="0 0 36 36" style={{ width: 140, height: 140, transform: 'rotate(-90deg)' }}>
+                    <circle cx="18" cy="18" r="15.915" fill="none" stroke="#0c1525" strokeWidth="3.5" />
+                    {SEV.map(s => {
+                      const el = (
+                        <circle key={s.key} cx="18" cy="18" r="15.915" fill="none"
+                          stroke={s.color} strokeWidth="3"
+                          strokeDasharray={`${s.pct.toFixed(2)} 100`}
+                          strokeDashoffset={-offset.toFixed(2)}
+                        />
+                      );
+                      offset += s.pct;
+                      return el;
+                    })}
+                  </svg>
+                );
+              })()}
               <div className="donut-center">
-                <div className="donut-total">84</div>
+                <div className="donut-total">{severity.total || 0}</div>
                 <div className="donut-label">THREATS</div>
               </div>
             </div>
 
             <div className="legend-grid">
               {[
-                { color: '#ff3b6e', label: 'CRITICAL', count: '3 Events' },
-                { color: '#ffb020', label: 'HIGH', count: '10 Events' },
-                { color: '#3b82f6', label: 'MEDIUM', count: '24 Events' },
-                { color: '#00e5a0', label: 'LOW', count: '48 Events' },
+                { color: '#ff3b6e', label: 'CRITICAL', count: severity.critical },
+                { color: '#ffb020', label: 'HIGH',     count: severity.high },
+                { color: '#3b82f6', label: 'MEDIUM',   count: severity.medium },
+                { color: '#00e5a0', label: 'LOW',       count: severity.low },
               ].map(item => (
                 <div key={item.label} className="legend-item">
                   <div className="legend-dot" style={{ background: item.color, boxShadow: `0 0 6px ${item.color}80` }} />
                   <div>
                     <div className="legend-name">{item.label}</div>
-                    <div className="legend-count">{item.count}</div>
+                    <div className="legend-count">{item.count} Events</div>
                   </div>
                 </div>
               ))}
@@ -1493,11 +1586,7 @@ const Dashboard = () => {
                     <span className="chip" style={{ background: 'rgba(255,59,110,0.08)', color: '#ff7a9a', border: '1px solid rgba(255,59,110,0.2)', fontSize: 9 }}>PARSING_ACTIVE</span>
                   </div>
                   <div style={{ maxHeight: 230, overflowY: 'auto' }}>
-                    {[
-                      { ip: '185.220.101.5', country: 'GERMANY', port: 443, pct: 100, hits: '1,420 HITS', barColor: '#ff3b6e' },
-                      { ip: '45.143.203.112', country: 'NETHERLANDS', port: 80, pct: 69, hits: '984 HITS', barColor: '#ffb020' },
-                      { ip: '103.245.23.41', country: 'CHINA', port: 22, pct: 43, hits: '612 HITS', barColor: '#00c8ff' },
-                    ].map(item => (
+                    {topSources.length > 0 ? topSources.map(item => (
                       <div key={item.ip} className="intruder-row">
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                           <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--cyan-glow)', border: '1px solid rgba(0,200,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cyan)', flexShrink: 0 }}>
@@ -1508,25 +1597,13 @@ const Dashboard = () => {
                               <span className="intruder-ip">{item.ip}</span>
                               <span className="chip" style={{ background: 'rgba(255,59,110,0.1)', color: '#ff7a9a', border: '1px solid rgba(255,59,110,0.25)', fontSize: 8 }}>BORDER_FW</span>
                             </div>
-                            <div className="intruder-meta">{item.country} &nbsp;·&nbsp; PORT: {item.port}</div>
+                            <div className="intruder-meta">{item.country || 'UNKNOWN'} &nbsp;·&nbsp; HITS: {item.attacks || item.count || 0}</div>
                           </div>
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                          <div className="burst-bar">
-                            <div className="burst-label">
-                              <span>BURST</span>
-                              <span style={{ color: item.barColor, fontWeight: 700 }}>{item.pct}%</span>
-                            </div>
-                            <div className="burst-track">
-                              <div className="burst-fill" style={{ width: `${item.pct}%`, background: item.barColor }} />
-                            </div>
-                          </div>
-                          <span className="hits-badge" style={{ background: `${item.barColor}15`, color: item.barColor, borderColor: `${item.barColor}40` }}>
-                            {item.hits}
-                          </span>
                         </div>
                       </div>
-                    ))}
+                    )) : (
+                      <div style={{ textAlign: 'center', padding: '32px', fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--text-dim)' }}>NO THREAT VECTORS DETECTED</div>
+                    )}
                   </div>
                 </>
               )}

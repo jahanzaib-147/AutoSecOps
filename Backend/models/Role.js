@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const RoleSchema = new mongoose.Schema(
   {
     company_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', required: true, index: true },
-    roleKey: { type: String, required: true, enum: ['admin', 'analyst', 'viewer'], index: true },
+    roleKey: { type: String, required: true, enum: ['admin', 'l1_analyst', 'l2_analyst', 'l3_analyst'], index: true },
     name: { type: String, required: true },
     permissionKeys: { type: [String], required: true, default: [] },
   },
