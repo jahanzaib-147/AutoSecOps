@@ -20,6 +20,8 @@ const EventSchema = new mongoose.Schema(
     description: { type: String, trim: true },
     category: { type: String, trim: true },
     subCategory: { type: String, trim: true },
+    id: { type: Number },           // Windows Event ID (e.g. 4624, 5157, 20001)
+    mitreTactic: { type: String, trim: true },
   },
   { _id: false }
 );

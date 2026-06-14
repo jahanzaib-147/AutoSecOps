@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChakraProvider, Box, Flex } from '@chakra-ui/react';
+import { ChakraProvider, Box, Flex, Text, VStack } from '@chakra-ui/react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import theme from './theme/theme';
 import Sidebar from './components/Layout/Sidebar';
@@ -13,18 +13,37 @@ import AdminSettings from './pages/AdminSettings';
 import CustomDashboard from './pages/CustomDashboard';
 import ConnectDatabase from './pages/ConnectDatabase';
 import Support from './pages/Support';
-import AskAI from './pages/AskAI';
+import VirusTotalScan from './pages/VirusTotalScan';
 import Rules from './pages/Rules';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import AuditTrail from './pages/AuditTrail';
+import ThreatMap from './pages/ThreatMap';
+import SystemHealth from './pages/SystemHealth';
 import { AuthProvider, useAuth } from './auth/AuthContext';
+import { usePermissions, PERMISSIONS } from './auth/usePermissions';
 
 function RequireAuth({ children }) {
   const { isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
-
   if (isLoading) return null;
-  if (!isAuthenticated) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!isAuthenticated)
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  return children;
+}
+
+function RequirePermission({ permission, children }) {
+  const { can } = usePermissions();
+  if (!can(permission)) {
+    return (
+      <VStack h="60vh" justify="center" spacing={3}>
+        <Text fontSize="4xl">🔒</Text>
+        <Text fontSize="lg" fontWeight="bold" color="white">Access Denied</Text>
+        <Text fontSize="sm" color="gray.400">You don't have permission to view this page.</Text>
+        <Text fontSize="xs" color="gray.600" fontFamily="mono">Required: {permission}</Text>
+      </VStack>
+    );
+  }
   return children;
 }
 
@@ -40,34 +59,51 @@ function AppShell() {
           bg="gray.900"
           p={6}
           css={{
-            '&::-webkit-scrollbar': {
-              width: '8px',
-            },
-            '&::-webkit-scrollbar-track': {
-              background: 'transparent',
-            },
-            '&::-webkit-scrollbar-thumb': {
-              background: '#4A5568',
-              borderRadius: '4px',
-            },
-            '&::-webkit-scrollbar-thumb:hover': {
-              background: '#718096',
-            },
+            '&::-webkit-scrollbar': { width: '6px' },
+            '&::-webkit-scrollbar-track': { background: 'transparent' },
+            '&::-webkit-scrollbar-thumb': { background: '#2d3348', borderRadius: '3px' },
+            '&::-webkit-scrollbar-thumb:hover': { background: '#3b4155' },
           }}
         >
           <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/logs" element={<Logs />} />
-            <Route path="/alerts" element={<Alerts />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/reports" element={<Reports />} />
-            <Route path="/admin-settings" element={<AdminSettings />} />
-            <Route path="/custom-dashboard" element={<CustomDashboard />} />
-            <Route path="/connect-database" element={<ConnectDatabase />} />
-            <Route path="/support" element={<Support />} />
-            <Route path="/ask-ai" element={<AskAI />} />
-            <Route path="/rules" element={<Rules />} />
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+
+            {/* All authenticated users */}
+            <Route path="/dashboard"        element={<Dashboard />} />
+            <Route path="/threat-map"       element={<ThreatMap />} />
+            <Route path="/system-health"    element={<SystemHealth />} />
+            <Route path="/support"          element={<RequirePermission permission={PERMISSIONS.SUPPORT_WRITE}><Support /></RequirePermission>} />
+
+            {/* logs:read */}
+            <Route path="/logs"             element={<RequirePermission permission={PERMISSIONS.LOGS_READ}><Logs /></RequirePermission>} />
+
+            {/* alerts:read */}
+            <Route path="/alerts"           element={<RequirePermission permission={PERMISSIONS.ALERTS_READ}><Alerts /></RequirePermission>} />
+
+            {/* dashboards:read */}
+            <Route path="/custom-dashboard" element={<RequirePermission permission={PERMISSIONS.DASHBOARDS_READ}><CustomDashboard /></RequirePermission>} />
+
+            {/* reports:read */}
+            <Route path="/reports"          element={<RequirePermission permission={PERMISSIONS.REPORTS_READ}><Reports /></RequirePermission>} />
+
+            {/* askai:read - PENDING MODULE */}
+            {/* <Route path="/ask-ai"           element={<RequirePermission permission={PERMISSIONS.ASKAI_READ}><AskAI /></RequirePermission>} /> */}
+
+            {/* rules:read - L2 and above */}
+            <Route path="/rules"            element={<RequirePermission permission={PERMISSIONS.RULES_READ}><Rules /></RequirePermission>} />
+
+            {/* audit:read - L3 and admin */}
+            <Route path="/audit-trail"      element={<RequirePermission permission={PERMISSIONS.AUDIT_READ}><AuditTrail /></RequirePermission>} />
+
+            {/* settings:read */}
+            <Route path="/settings"         element={<RequirePermission permission={PERMISSIONS.SETTINGS_READ}><Settings /></RequirePermission>} />
+            <Route path="/virustotal"        element={<RequirePermission permission={PERMISSIONS.LOGS_READ}><VirusTotalScan /></RequirePermission>} />
+
+            {/* Admin only */}
+            <Route path="/admin-settings"   element={<RequirePermission permission={PERMISSIONS.USERS_WRITE}><AdminSettings /></RequirePermission>} />
+            <Route path="/connect-database" element={<RequirePermission permission={PERMISSIONS.USERS_WRITE}><ConnectDatabase /></RequirePermission>} />
+
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </Box>
       </Flex>
@@ -81,7 +117,7 @@ function App() {
       <Router>
         <AuthProvider>
           <Routes>
-            <Route path="/login" element={<Login />} />
+            <Route path="/login"    element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route
               path="/*"

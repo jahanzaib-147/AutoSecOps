@@ -22,9 +22,11 @@ export const dashboardAPI = {
 };
 
 export const logsAPI = {
-  getLogs: ({ page = 1, pageSize = 10, search = '', source = '', severity = '' } = {}) =>
-    http.get('/logs', { params: { page, limit: pageSize, search, source, severity } }),
+  getLogs: ({ page = 1, pageSize = 10, limit, search = '', source = '', severity = '', range = '24h' } = {}) =>
+    http.get('/logs', { params: { page, limit: limit || pageSize, search, source, severity, range } }),
   getLog: (id) => http.get(`/logs/${id}`),
+  getTimeline: (range = '24h') => http.get('/logs/timeline', { params: { range } }),
+  getSeverity: (range = '24h') => http.get('/logs/severity', { params: { range } }),
 };
 
 export const alertsAPI = {
@@ -50,9 +52,13 @@ export const supportAPI = {
   listTickets: () => http.get('/support'),
 };
 
+export const virusTotalAPI = {
+  scanIp: (ip) => http.get(`/virustotal/ip/${ip}`)
+};
+
 export const askAiAPI = {
   runMl: (payload) => http.post('/askai/ml', payload),
-  getMl: (id) => http.get(`/askai/ml/${id}`),
+  getMl: (id) => http.get(`/askai/ml/${id}`)
 };
 
 export const rulesAPI = {
@@ -90,6 +96,42 @@ export const userAPI = {
   createAnalyst: (payload) => http.post('/users/create-analyst', payload),
 };
 
+export const dbConnectionAPI = {
+  list: () => http.get('/db-connections'),
+  create: (payload) => http.post('/db-connections', payload),
+  test: (payload) => http.post('/db-connections/test', payload),
+  getTables: (id) => http.get(`/db-connections/${id}/tables`),
+  delete: (id) => http.delete(`/db-connections/${id}`),
+  sync: (id) => http.post(`/db-connections/${id}/sync`),
+};
+
+/**
+ * Creates an SSE connection to /api/stream.
+ * Returns an EventSource. Caller must call .close() on cleanup.
+ * @param {function} onLog  - called with parsed log object
+ * @param {function} onAlert - called with parsed alert object
+ */
+export function createSSEStream(onLog, onAlert) {
+  // Point directly to backend port 3001 in development mode to bypass dev-proxy SSE buffering issues
+  const isDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+  const baseUrl = isDev ? 'http://localhost:3001' : window.location.origin;
+  const es = new EventSource(`${baseUrl}/api/stream`, { withCredentials: true });
+
+  es.addEventListener('log', (e) => {
+    try { onLog(JSON.parse(e.data)); } catch (_) {}
+  });
+
+  es.addEventListener('alert', (e) => {
+    try { onAlert(JSON.parse(e.data)); } catch (_) {}
+  });
+
+  es.onerror = () => {
+    // Browser will auto-reconnect on network errors
+  };
+
+  return es;
+}
+
 export default {
   authAPI,
   companyAPI,
@@ -107,4 +149,6 @@ export default {
   auditAPI,
   queryAPI,
   userAPI,
+  virusTotalAPI,
+
 };

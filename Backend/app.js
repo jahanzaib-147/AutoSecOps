@@ -22,6 +22,10 @@ const { settingRoutes } = require('./routes/settingRoutes');
 const { queryRoutes } = require('./routes/queryRoutes');
 const { userRoutes } = require('./routes/userRoutes');
 const { reportRoutes } = require('./routes/reportRoutes');
+const { dbConnectionRoutes } = require('./routes/dbConnectionRoutes');
+const { streamRoutes } = require('./routes/streamRoutes');
+const { virusTotalRoutes } = require('./routes/virusTotalRoutes');
+const { assetRoutes } = require('./routes/assetRoutes');
 
 function createApp() {
   const app = express();
@@ -71,6 +75,9 @@ function createApp() {
   app.use('/api/query', queryRoutes());
   app.use('/api/users', userRoutes());
   app.use('/api/reports', reportRoutes());
+  app.use('/api/stream', streamRoutes());
+  app.use('/api/virustotal', virusTotalRoutes());
+  app.use('/api/assets', assetRoutes());
 
   // Compatibility endpoints (existing mock server routes)
   app.use('/api/dashboard', dashboardCompatRoutes());
