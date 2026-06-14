@@ -787,7 +787,7 @@ const AdminSettings = () => {
                         </span>
                       </td>
                       <td style={styles.td}>
-                        <span style={styles.badgeStatus}>{u.status.toUpperCase()}</span>
+                        <span style={styles.badgeStatus}>{(u.status || 'active').toUpperCase()}</span>
                       </td>
                       <td style={{ ...styles.td, color: 'var(--text-dim)', fontSize: '12px' }}>
                         {new Date(u.createdAt).toLocaleDateString()}

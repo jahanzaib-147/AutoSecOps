@@ -1001,11 +1001,11 @@ const Alerts = () => {
                   <div className="detail-grid">
                     <div>
                       <h4 className="detail-title">Threat Ingress IP</h4>
-                      <p className="detail-value" style={{ color: 'var(--rose)' }}>{alert.source}</p>
+                      <p className="detail-value" style={{ color: 'var(--rose)' }}>{alert.source?.ip || alert.source?.hostname || 'N/A'}</p>
                     </div>
                     <div>
                       <h4 className="detail-title">Vulnerability Target</h4>
-                      <p className="detail-value" style={{ color: 'var(--cyan)' }}>{alert.destination}</p>
+                      <p className="detail-value" style={{ color: 'var(--cyan)' }}>{alert.destination?.ip || alert.destination?.hostname || 'N/A'}</p>
                     </div>
                     <div>
                       <h4 className="detail-title">Ingestion Timestamp</h4>

@@ -108,8 +108,9 @@ const ThreatMap = () => {
     resize();
 
     const draw = () => {
-      const W = canvas.width;
-      const H = canvas.height;
+      const W = canvas.width || 800;
+      const H = canvas.height || 500;
+      if (!W || !H) { animationId = requestAnimationFrame(draw); return; }
       const cx = W / 2;
       const cy = H / 2;
 

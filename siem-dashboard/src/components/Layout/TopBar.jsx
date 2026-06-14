@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { keyframes } from '@emotion/react';
 import {
   Box,
@@ -45,9 +45,7 @@ const glow = keyframes`
 `;
 
 const TopBar = () => {
-  const [searchQuery, setSearchQuery] = useState('');
   const [notificationCount] = useState(3);
-  const [isFocused, setIsFocused] = useState(false);
   const isMobile = useBreakpointValue({ base: true, md: false });
   const navigate = useNavigate();
   const { user, logout } = useAuth();
@@ -90,58 +88,8 @@ const TopBar = () => {
     >
       <Flex h="full" justify="space-between" align="center" gap={4}>
 
-        {/* Search */}
-        <InputGroup maxW={isMobile ? '100%' : '360px'}>
-          <InputLeftElement pointerEvents="none" h="full">
-            <Icon
-              as={MdSearch}
-              color={isFocused ? 'purple.400' : 'whiteAlpha.400'}
-              boxSize={5}
-              transition="color 0.2s"
-            />
-          </InputLeftElement>
-          <Input
-            placeholder="Search logs, alerts..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onFocus={() => setIsFocused(true)}
-            onBlur={() => setIsFocused(false)}
-            bg="whiteAlpha.50"
-            border="1px solid"
-            borderColor={isFocused ? 'purple.500' : 'whiteAlpha.100'}
-            borderRadius="10px"
-            _focus={{
-              bg: 'rgba(99,102,241,0.08)',
-              borderColor: 'purple.400',
-              boxShadow: '0 0 0 3px rgba(99,102,241,0.15), inset 0 0 20px rgba(99,102,241,0.05)',
-            }}
-            _hover={{ borderColor: 'whiteAlpha.200' }}
-            _placeholder={{ color: 'whiteAlpha.300', fontSize: 'sm' }}
-            color="whiteAlpha.900"
-            fontSize="sm"
-            fontFamily="mono"
-            h="38px"
-            transition="all 0.25s ease"
-          />
-          {!isMobile && (
-            <InputRightElement h="full" pr={2}>
-              <Box
-                bg="whiteAlpha.100"
-                border="1px solid"
-                borderColor="whiteAlpha.200"
-                borderRadius="5px"
-                px={1.5}
-                py={0.5}
-                fontSize="10px"
-                color="whiteAlpha.400"
-                fontFamily="mono"
-                letterSpacing="wider"
-              >
-                ⌘K
-              </Box>
-            </InputRightElement>
-          )}
-        </InputGroup>
+        {/* Empty Box/Spacer on the left now that search is removed */}
+        <Box />
 
         {/* Right cluster */}
         <HStack spacing={2} ml="auto">
@@ -160,6 +108,7 @@ const TopBar = () => {
               cursor="pointer"
               _hover={{ bg: 'rgba(34,197,94,0.12)', borderColor: 'rgba(34,197,94,0.35)' }}
               transition="all 0.2s"
+              onClick={() => navigate('/system-health')}
             >
               <Box
                 w="6px"
@@ -179,7 +128,7 @@ const TopBar = () => {
             <Box w="1px" h="24px" bg="whiteAlpha.100" mx={1} />
           )}
 
-          {/* Activity */}
+          {/* Activity / Dashboard */}
           <Flex
             align="center"
             justify="center"
@@ -199,11 +148,12 @@ const TopBar = () => {
               color: 'purple.300',
               transform: 'translateY(-1px)',
             }}
+            onClick={() => navigate('/dashboard')}
           >
             <Icon as={MdBarChart} boxSize={5} />
           </Flex>
 
-          {/* Notifications */}
+          {/* Notifications / Alerts */}
           <Box position="relative">
             <Flex
               align="center"
@@ -223,6 +173,7 @@ const TopBar = () => {
                 color: 'purple.300',
                 transform: 'translateY(-1px)',
               }}
+              onClick={() => navigate('/alerts')}
             >
               <Icon as={MdNotifications} boxSize={5} />
             </Flex>
@@ -247,6 +198,8 @@ const TopBar = () => {
                 fontFamily="mono"
                 animation={`${pulse} 2s ease-in-out infinite`}
                 px={0.5}
+                cursor="pointer"
+                onClick={() => navigate('/alerts')}
               >
                 {notificationCount}
               </Box>
@@ -272,6 +225,7 @@ const TopBar = () => {
               color: 'purple.300',
               transform: 'translateY(-1px)',
             }}
+            onClick={() => navigate('/settings')}
           >
             <Icon as={MdSettings} boxSize={5} />
           </Flex>

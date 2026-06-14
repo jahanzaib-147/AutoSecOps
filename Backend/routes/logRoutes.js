@@ -73,6 +73,13 @@ function logRoutes() {
           country: geo?.country || (isPrivate ? 'LAN' : 'Unknown'),
           city: geo?.city || (isPrivate ? (l.source?.hostname || sourceIp) : 'Unknown'),
         };
+        // normalize event object and ensure numeric id when present
+        const eventObj = (l.event && typeof l.event === 'object') ? { ...l.event } : {};
+        if (eventObj.id != null) {
+          const parsedId = Number(eventObj.id);
+          if (!Number.isNaN(parsedId)) eventObj.id = parsedId;
+        }
+
         return {
         company_id: company._id,
         timestamp: parseTimestamp(l.timestamp),
@@ -80,7 +87,7 @@ function logRoutes() {
         message: l.message || 'System Event (No description provided)',
         source: enrichedSource,
         destination: l.destination || {},
-        event: l.event || {},
+        event: eventObj,
         protocol: l.protocol,
         ruleId: l.ruleId,
         ruleMessage: l.ruleMessage,
@@ -93,10 +100,13 @@ function logRoutes() {
 
       console.log(`[Log Ingestion] SUCCESS: Storing ${docs.length} logs for ${company.name}`);
       const result = await Log.insertMany(docs, { ordered: false });
-      const insertedCount = result.length || result.insertedCount || docs.length;
-      
-      // Push new logs to SSE clients
-      docs.forEach(doc => pushEvent(company._id, 'log', {
+      const insertedCount = Array.isArray(result) ? result.length : (result && result.insertedCount) || docs.length;
+
+      // Prefer the documents returned by insertMany (they include _id). Fall back to original docs.
+      const insertedDocs = Array.isArray(result) && result.length ? result : docs;
+
+      // Push new logs to SSE clients using inserted documents (have _id)
+      insertedDocs.forEach(doc => pushEvent(company._id, 'log', {
         _id: doc._id,
         timestamp: doc.timestamp,
         severity: doc.severity,
@@ -106,8 +116,8 @@ function logRoutes() {
         event: doc.event,
       }));
 
-      // Fire-and-forget: Pass to async Rule Engine for Alert generation
-      processLogsAgainstRules(company._id, docs).catch(err => console.error('[Rule Engine Hand-off Error]', err));
+      // Fire-and-forget: Pass to async Rule Engine for Alert generation using inserted docs
+      processLogsAgainstRules(company._id, insertedDocs).catch(err => console.error('[Rule Engine Hand-off Error]', err));
 
       res.status(201).json({ success: true, inserted: insertedCount });
     } catch (err) {
@@ -118,31 +128,38 @@ function logRoutes() {
 
   router.get('/', requireAuth, requirePermission('logs:read'), async (req, res, next) => {
     try {
-      const page = Math.max(1, Number(req.query.page || 1));
-      const limit = Math.min(100, Math.max(1, Number(req.query.limit || 10)));
-      const search = String(req.query.search || '').trim();
-      const source = String(req.query.source || '').trim();
+      const page     = Math.max(1, Number(req.query.page || 1));
+      const limit    = Math.min(100, Math.max(1, Number(req.query.limit || 10)));
+      const search   = String(req.query.search || '').trim();
+      const source   = String(req.query.source || '').trim();
       const severity = String(req.query.severity || '').trim().toLowerCase();
+      const range    = String(req.query.range || '24h').trim();
 
-      const q = { company_id: req.auth.company_id };
+      // Time range filter
+      const hours = range === '7d' ? 168 : range === '30d' ? 720 : range === '1h' ? 1 : 24;
+      const since = new Date(Date.now() - hours * 3600 * 1000);
+
+      const q = { company_id: req.auth.company_id, timestamp: { $gte: since } };
       if (severity && severity !== 'all') q.severity = severity;
-      if (source) q['source.ip'] = source;
-      if (search) q.$or = [{ message: { $regex: search, $options: 'i' } }, { 'event.type': { $regex: search, $options: 'i' } }];
+      if (source)   q['source.ip'] = { $regex: source, $options: 'i' };
+      if (search)   q.$or = [
+        { message:          { $regex: search, $options: 'i' } },
+        { 'event.type':     { $regex: search, $options: 'i' } },
+        { 'event.category': { $regex: search, $options: 'i' } },
+        { protocol:         { $regex: search, $options: 'i' } },
+        { tags:             { $regex: search, $options: 'i' } },
+        { 'source.hostname':{ $regex: search, $options: 'i' } },
+        { 'source.ip':      { $regex: search, $options: 'i' } },
+      ];
 
       const total = await Log.countDocuments(q);
-      const data = await Log.find(q)
+      const data  = await Log.find(q)
         .sort({ timestamp: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
         .lean();
 
-      res.json({
-        data,
-        total,
-        page,
-        pageSize: limit,
-        totalPages: Math.ceil(total / limit),
-      });
+      res.json({ data, total, page, pageSize: limit, totalPages: Math.ceil(total / limit) });
     } catch (err) {
       next(err);
     }

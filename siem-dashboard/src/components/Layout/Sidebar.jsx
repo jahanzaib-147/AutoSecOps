@@ -55,6 +55,7 @@ const NAV_GROUPS = [
     label: 'Platform',
     items: [
       { label: 'Connect database', path: '/connect-database', icon: 'ti-database',         permission: PERMISSIONS.USERS_WRITE },
+      { label: 'VirusTotal Scan', path: '/virustotal',        icon: 'ti-virus',            permission: PERMISSIONS.LOGS_READ },
       { label: 'Ask AI',           path: '/ask-ai',           icon: 'ti-robot',            permission: PERMISSIONS.ASKAI_READ, badge: 'Beta', badgeColor: 'purple' },
     ],
   },

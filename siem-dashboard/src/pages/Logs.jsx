@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { logsAPI, createSSEStream } from '../services/api';
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
@@ -170,6 +171,18 @@ const CSS = `
 .port-val{color:var(--violet);font-weight:700}
 .ts-val{color:var(--text-2)}
 .msg-val{color:var(--text-2);max-width:280px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Event ID badge */
+.evt-id{font-family:var(--font-mono);font-size:9px;font-weight:700;padding:2px 8px;border-radius:4px;background:rgba(168,85,247,.1);color:#c084fc;border:1px solid rgba(168,85,247,.25);letter-spacing:.04em;white-space:nowrap}
+.evt-id-none{font-family:var(--font-mono);font-size:9px;color:var(--text-3);letter-spacing:.04em}
+/* Protocol badge */
+.proto{font-family:var(--font-mono);font-size:9px;font-weight:700;padding:2px 8px;border-radius:4px;letter-spacing:.05em;white-space:nowrap}
+.proto-eventlog{background:rgba(0,200,255,.08);color:var(--cyan);border:1px solid rgba(0,200,255,.2)}
+.proto-tcp{background:rgba(0,229,160,.08);color:var(--green);border:1px solid rgba(0,229,160,.2)}
+.proto-usb{background:rgba(255,176,32,.1);color:var(--amber);border:1px solid rgba(255,176,32,.25)}
+.proto-process{background:rgba(59,130,246,.1);color:#93c5fd;border:1px solid rgba(59,130,246,.25)}
+.proto-firewall{background:rgba(255,59,110,.1);color:#ff7a9a;border:1px solid rgba(255,59,110,.25)}
+.proto-winauth{background:rgba(168,85,247,.1);color:#c084fc;border:1px solid rgba(168,85,247,.25)}
+.proto-default{background:rgba(122,154,184,.08);color:var(--text-2);border:1px solid rgba(122,154,184,.15)}
 `;
 
 function injectCSS() {
@@ -183,47 +196,50 @@ function injectCSS() {
 
 // ── Real API (imported from services/api) ────────────────────────────────────
 
-const MOCK_LOGS = [
-  { id: 'l-101', timestamp: Date.now() - 30000,   source: '185.220.101.5',  hostname: 'tor-exit.node',  destination: '192.168.10.45', port: 443, severity: 'critical', event: 'Web_Brute_Force',  message: 'Massive credential stuffing attacks on /api/auth endpoint' },
-  { id: 'l-102', timestamp: Date.now() - 90000,   source: '45.143.203.112', hostname: 'scanner.local',  destination: '192.168.10.12', port: 80,  severity: 'high',     event: 'SQL_Injection',   message: 'Web app scanner matched SQL signature on index query args' },
-  { id: 'l-103', timestamp: Date.now() - 240000,  source: '192.168.10.14',  hostname: 'internal-nas',   destination: '10.0.0.8',      port: 445, severity: 'medium',   event: 'SMB_Scan',        message: 'Abnormal port sweep targeting 445 on sub-boundaries' },
-  { id: 'l-104', timestamp: Date.now() - 480000,  source: '103.245.23.41',  hostname: 'cnc-server',     destination: '192.168.10.33', port: 22,  severity: 'critical', event: 'SSH_Hijack',      message: 'Repeated root login drops. Session terminated by perimeter.' },
-  { id: 'l-105', timestamp: Date.now() - 720000,  source: '192.168.10.99',  hostname: 'analyst-ws',     destination: '8.8.8.8',       port: 53,  severity: 'low',      event: 'DNS_Query',       message: 'Standard recursive resolution for platform domains' },
-  { id: 'l-106', timestamp: Date.now() - 1200000, source: '185.220.101.5',  hostname: 'tor-exit.node',  destination: '192.168.10.45', port: 443, severity: 'critical', event: 'API_Abuse',       message: 'Repeated 401 on auth gateway. Vector actively monitored.' },
-  { id: 'l-107', timestamp: Date.now() - 1800000, source: '192.168.10.11',  hostname: 'ad-controller',  destination: '192.168.10.12', port: 389, severity: 'medium',   event: 'LDAP_Lookup',     message: 'Credentials mapped in domain trees. CIS check stable.' },
-  { id: 'l-108', timestamp: Date.now() - 3600000, source: '45.143.203.112', hostname: 'scanner.local',  destination: '192.168.10.10', port: 80,  severity: 'high',     event: 'XSS_Payload',     message: 'XSS signature block deployed. Malicious input sanitized.' },
-];
-
-const UNIQUE_SOURCES = [
-  { ip: '185.220.101.5',  label: '185.220.101.5 (tor-exit.node)' },
-  { ip: '45.143.203.112', label: '45.143.203.112 (scanner.local)' },
-  { ip: '192.168.10.14',  label: '192.168.10.14 (internal-nas)' },
-  { ip: '103.245.23.41',  label: '103.245.23.41 (cnc-server)' },
-  { ip: '192.168.10.99',  label: '192.168.10.99 (analyst-ws)' },
-];
-
 const SEV_CLASS = { critical: 'sev-critical', high: 'sev-high', medium: 'sev-medium', low: 'sev-low' };
 
-const ITEMS_PER_PAGE = 6;
+const ITEMS_PER_PAGE = 20;
 
 // ── Component ─────────────────────────────────────────────────────────────────
 const Logs = () => {
   useEffect(() => { injectCSS(); }, []);
 
+  const [searchParams] = useSearchParams();
+  const initialSearch = searchParams.get('search') || '';
+
   const [logs, setLogs] = useState([]);
   const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
   const [filters, setFilters] = useState({ source: 'all', severity: 'all', timeRange: '24h' });
+  const [uniqueSources, setUniqueSources] = useState([]);
   const [packetStream, setPacketStream] = useState([
     { id: 1, text: 'UDP 192.168.1.45:514 → autosecops.local: syslog INGEST_OK', type: 'cyan' },
     { id: 2, text: 'TCP 185.220.101.5:443 → firewall_01: BLOCK_RULE_14 GeoIP_Match', type: 'rose' },
     { id: 3, text: 'TLS_HANDSHAKE: Analyst Node SecOps-Console session initiated', type: 'green' },
   ]);
 
+  // Sync searchQuery when URL search parameter changes
+  useEffect(() => {
+    const q = searchParams.get('search') || '';
+    setSearchQuery(q);
+  }, [searchParams]);
+
+  // Debounce search query
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+    }, 400);
+    return () => clearTimeout(handler);
+  }, [searchQuery]);
+
   // Reset page on filter change
-  useEffect(() => { setCurrentPage(1); }, [searchQuery, filters.source, filters.severity, filters.timeRange]);
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [debouncedSearch, filters.source, filters.severity, filters.timeRange]);
 
   // Data fetch – real backend with mock fallback
   useEffect(() => {
@@ -233,31 +249,43 @@ const Logs = () => {
       try {
         const res = await logsAPI.getLogs({
           page: currentPage,
-          pageSize: ITEMS_PER_PAGE,
-          search: searchQuery,
+          limit: ITEMS_PER_PAGE,
+          search: debouncedSearch,
           source: filters.source !== 'all' ? filters.source : '',
           severity: filters.severity !== 'all' ? filters.severity : '',
+          range: filters.timeRange,
         });
         if (cancelled) return;
         const rows = res?.data?.data || res?.data?.logs || [];
         const tot  = res?.data?.total ?? res?.data?.count ?? rows.length;
+        const pages = res?.data?.totalPages ?? Math.ceil(tot / ITEMS_PER_PAGE);
+        setLogs(rows);
+        setTotal(tot);
+        setTotalPages(pages);
+        // Build dynamic source IP list from returned data
         if (rows.length > 0) {
-          setLogs(rows);
-          setTotal(tot);
-        } else {
-          setLogs([]);
-          setTotal(0);
+          setUniqueSources(prev => {
+            const existing = new Map(prev.map(s => [s.ip, s]));
+            rows.forEach(r => {
+              const ip = r.source?.ip;
+              const host = r.source?.hostname || '';
+              if (ip && ip !== 'N/A' && !existing.has(ip)) {
+                existing.set(ip, { ip, label: host ? `${ip} (${host})` : ip });
+              }
+            });
+            return Array.from(existing.values());
+          });
         }
       } catch (e) {
-        if (!cancelled) { setLogs([]); setTotal(0); }
+        if (!cancelled) { setLogs([]); setTotal(0); setTotalPages(0); }
       } finally {
         if (!cancelled) setIsLoading(false);
       }
     };
     doFetch();
-    const t = setInterval(doFetch, 10000);
+    const t = setInterval(doFetch, 15000);
     return () => { cancelled = true; clearInterval(t); };
-  }, [currentPage, searchQuery, filters.source, filters.severity]);
+  }, [currentPage, debouncedSearch, filters.source, filters.severity, filters.timeRange]);
 
   // SSE real-time packet stream from actual ingested logs
   useEffect(() => {
@@ -284,8 +312,8 @@ const Logs = () => {
     return () => es.close();
   }, [currentPage]);
 
-  const totalPages = Math.ceil(total / ITEMS_PER_PAGE);
-  const pagedLogs = logs.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+  // Server already returns paged data — no client-side slicing needed
+  const pagedLogs = logs;
 
   const logTextClass = (type) => type === 'rose' ? 'log-rose' : type === 'green' ? 'log-green' : 'log-cyan';
 
@@ -349,7 +377,7 @@ const Logs = () => {
               <label className="form-label">Source Machine IP</label>
               <select className="form-select" value={filters.source} onChange={e => setFilters(p => ({ ...p, source: e.target.value }))}>
                 <option value="all" style={{ background: '#090d16' }}>ALL CONCURRENT IPS</option>
-                {UNIQUE_SOURCES.map(s => (
+                {uniqueSources.map(s => (
                   <option key={s.ip} value={s.ip} style={{ background: '#090d16' }}>{s.label.toUpperCase()}</option>
                 ))}
               </select>
@@ -394,26 +422,39 @@ const Logs = () => {
                   <th>Origin IP</th>
                   <th>Destination</th>
                   <th>Port</th>
+                  <th>Protocol</th>
                   <th>Severity</th>
-                  <th>MITRE Signature</th>
-                  <th>Payload Description</th>
+                  <th>Event ID</th>
+                  <th>Event Type</th>
+                  <th>Event Category</th>
+                  <th>Event Description</th>
+                  <th>Payload</th>
                 </tr>
               </thead>
               <tbody>
                 {isLoading ? (
                   <tr>
-                    <td colSpan="7" className="tbl-loading">
+                    <td colSpan="11" className="tbl-loading">
                       PARSING ACTIVE DATASTREAM SIGNATURES...
                       <div className="loading-bar" />
                     </td>
                   </tr>
                 ) : pagedLogs.length > 0 ? (
                   pagedLogs.map(log => {
-                    const srcIp   = log.source?.ip       || log.source       || 'N/A';
-                    const srcHost = log.source?.hostname || log.hostname     || '';
-                    const dstIp   = log.destination?.ip  || log.destination  || 'N/A';
-                    const port    = log.source?.port     || log.port         || '-';
-                    const evtType = log.event?.type      || log.event?.category || log.event || 'N/A';
+                    const srcIp   = log.source?.ip       || 'N/A';
+                    const srcHost = log.source?.hostname || '';
+                    const dstIp   = log.destination?.ip  || log.destination?.hostname || 'N/A';
+                    const port    = log.source?.port     || log.destination?.port || '-';
+                    const evtType = log.event?.type      || log.event?.category || 'N/A';
+                    const eventCategory = log.event?.category || log.event?.subCategory || 'N/A';
+                    const eventDesc = log.event?.description || log.message || 'N/A';
+                    const eventId = log.event?.id ?? null;
+                    const proto   = (log.protocol || '').toUpperCase();
+                    const protoClass = {
+                      EVENTLOG: 'proto-eventlog', TCP: 'proto-tcp', USB: 'proto-usb',
+                      PROCESS: 'proto-process', FIREWALL: 'proto-firewall',
+                      WINAUTH: 'proto-winauth', SCHEDULER: 'proto-process',
+                    }[proto] || 'proto-default';
                     return (
                     <tr key={log._id || log.id}>
                       <td><span className="ts-val">{new Date(log.timestamp).toLocaleString()}</span></td>
@@ -423,15 +464,19 @@ const Logs = () => {
                       </td>
                       <td><span className="dest-ip">{dstIp}</span></td>
                       <td><span className="port-val">{port}</span></td>
+                      <td>{proto ? <span className={`proto ${protoClass}`}>{proto}</span> : <span className="evt-id-none">—</span>}</td>
                       <td><span className={`sev ${SEV_CLASS[log.severity] || 'sev-low'}`}>{(log.severity || 'low').toUpperCase()}</span></td>
+                      <td>{eventId != null ? <span className="evt-id">{eventId}</span> : <span className="evt-id-none">—</span>}</td>
                       <td><span className="event-name">{evtType}</span></td>
+                      <td><span className="event-name">{eventCategory}</span></td>
+                      <td><span className="msg-val" title={eventDesc}>{eventDesc}</span></td>
                       <td><span className="msg-val" title={log.message}>{log.message}</span></td>
                     </tr>
                     );
                   })
                 ) : (
                   <tr>
-                    <td colSpan="7" className="tbl-empty">No security signatures matched filter criteria</td>
+                    <td colSpan="11" className="tbl-empty">No security signatures matched filter criteria</td>
                   </tr>
                 )}
               </tbody>
@@ -439,20 +484,40 @@ const Logs = () => {
           </div>
         </div>
 
-        {/* Pagination */}
+        {/* Pagination — slider style */}
         {totalPages > 1 && (
           <div className="pagination">
+            <button className="pg-btn" disabled={currentPage === 1} onClick={() => setCurrentPage(1)}>
+              ««
+            </button>
             <button className="pg-btn" disabled={currentPage === 1} onClick={() => setCurrentPage(p => Math.max(1, p - 1))}>
               <ChevronLeftIcon size={12} />PREV
             </button>
-            {Array.from({ length: totalPages }, (_, i) => (
-              <button key={i} className={`pg-btn pg-num ${currentPage === i + 1 ? 'active' : ''}`} onClick={() => setCurrentPage(i + 1)}>
-                {i + 1}
-              </button>
-            ))}
+
+            {/* Sliding window — show 5 pages around current */}
+            {(() => {
+              const pages = [];
+              const start = Math.max(1, currentPage - 2);
+              const end   = Math.min(totalPages, start + 4);
+              for (let i = start; i <= end; i++) {
+                pages.push(
+                  <button key={i} className={`pg-btn pg-num ${currentPage === i ? 'active' : ''}`} onClick={() => setCurrentPage(i)}>
+                    {i}
+                  </button>
+                );
+              }
+              return pages;
+            })()}
+
             <button className="pg-btn" disabled={currentPage === totalPages} onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}>
               NEXT<ChevronRightIcon size={12} />
             </button>
+            <button className="pg-btn" disabled={currentPage === totalPages} onClick={() => setCurrentPage(totalPages)}>
+              »»
+            </button>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-2)', padding: '0 8px' }}>
+              PAGE {currentPage} / {totalPages}
+            </span>
           </div>
         )}
 

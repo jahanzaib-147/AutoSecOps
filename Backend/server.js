@@ -14,8 +14,8 @@ async function main() {
 
   await connectMongo(mongoUri);
 
-  const { startLogSyncRunner } = require('./services/dbConnectionService');
-  startLogSyncRunner();
+  const dbConnectionService = require('./services/dbConnectionService');
+  dbConnectionService.startLogSyncRunner();
 
   const app = createApp();
   app.listen(PORT, () => {

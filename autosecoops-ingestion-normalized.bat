@@ -3,8 +3,8 @@ setlocal ENABLEDELAYEDEXPANSION
 REM AutoSecOops SIEM Log Ingestion Agent
 REM Collects Windows Event Logs and sends to SIEM backend with real Public IP for GeoIP
 
-set API_URL=http://192.168.100.67:3001/api/logs
-set API_KEY=YOUR_API_KEY_HERE
+set API_URL=http://localhost:3001/api/logs
+set API_KEY=ing_wKIqoertwuzi1HmYQAb_ack_YfI2be2o
 set PS_SCRIPT=%TEMP%\siem_agent_temp.ps1
 
 :loop

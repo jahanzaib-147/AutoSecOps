@@ -67,7 +67,7 @@ echo                 message     = Truncate $ev.Message 500
 echo                 protocol    = 'EVENTLOG'
 echo                 source      = @{ ip = $machineIP; hostname = $machineHostname }
 echo                 destination = @{ hostname = $ev.MachineName }
-echo                 event       = @{ type = "$($src.Name^)Event"; category = $ev.Source; description = "EventID $($ev.EventID^) - $($ev.Source^)" }
+echo                 event       = @{ id = $($ev.EventID^); type = "$($src.Name^)Event"; category = $ev.Source; description = "EventID $($ev.EventID^) - $($ev.Source^)" }
 echo                 tags        = $src.Tags + @($ev.EntryType.ToString(^).ToLower(^)^)
 echo             }^)
 echo         }

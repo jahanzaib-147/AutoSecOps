@@ -1,26 +1,29 @@
-const fetch = require('node-fetch');
+const https = require('https');
 
-// VirusTotal service – fetches IP reputation data
-// API key is read from env variable VIRUSTOTAL_API_KEY (set in .env)
-// Returns the parsed JSON response from VirusTotal
 async function getIpReport(ip) {
   const apiKey = process.env.VIRUSTOTAL_API_KEY;
-  if (!apiKey) {
-    throw new Error('VIRUSTOTAL_API_KEY not set in environment');
-  }
-  const url = `https://www.virustotal.com/api/v3/ip_addresses/${ip}`;
-  const response = await fetch(url, {
-    method: 'GET',
-    headers: {
-      'x-apikey': apiKey,
-      'Accept': 'application/json',
-    },
+  if (!apiKey) throw new Error('VIRUSTOTAL_API_KEY not set in environment');
+
+  return new Promise((resolve, reject) => {
+    const options = {
+      hostname: 'www.virustotal.com',
+      path: `/api/v3/ip_addresses/${ip}`,
+      method: 'GET',
+      headers: { 'x-apikey': apiKey, 'Accept': 'application/json' },
+    };
+    const req = https.request(options, (res) => {
+      let data = '';
+      res.on('data', chunk => data += chunk);
+      res.on('end', () => {
+        try {
+          if (res.statusCode !== 200) return reject(new Error(`VirusTotal error: ${res.statusCode} ${data}`));
+          resolve(JSON.parse(data));
+        } catch (e) { reject(e); }
+      });
+    });
+    req.on('error', reject);
+    req.end();
   });
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`VirusTotal request failed: ${response.status} ${errText}`);
-  }
-  return response.json();
 }
 
 module.exports = { getIpReport };

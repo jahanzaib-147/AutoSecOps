@@ -86,8 +86,8 @@ function AppShell() {
             {/* reports:read */}
             <Route path="/reports"          element={<RequirePermission permission={PERMISSIONS.REPORTS_READ}><Reports /></RequirePermission>} />
 
-            {/* askai:read */}
-            <Route path="/ask-ai"           element={<RequirePermission permission={PERMISSIONS.ASKAI_READ}><AskAI /></RequirePermission>} />
+            {/* askai:read - PENDING MODULE */}
+            {/* <Route path="/ask-ai"           element={<RequirePermission permission={PERMISSIONS.ASKAI_READ}><AskAI /></RequirePermission>} /> */}
 
             {/* rules:read - L2 and above */}
             <Route path="/rules"            element={<RequirePermission permission={PERMISSIONS.RULES_READ}><Rules /></RequirePermission>} />
@@ -97,6 +97,7 @@ function AppShell() {
 
             {/* settings:read */}
             <Route path="/settings"         element={<RequirePermission permission={PERMISSIONS.SETTINGS_READ}><Settings /></RequirePermission>} />
+            <Route path="/virustotal"        element={<RequirePermission permission={PERMISSIONS.LOGS_READ}><VirusTotalScan /></RequirePermission>} />
 
             {/* Admin only */}
             <Route path="/admin-settings"   element={<RequirePermission permission={PERMISSIONS.USERS_WRITE}><AdminSettings /></RequirePermission>} />

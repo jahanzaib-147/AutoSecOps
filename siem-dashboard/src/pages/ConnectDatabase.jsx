@@ -934,8 +934,8 @@ const ConnectDatabase = () => {
                       {conn.type}://{conn.host}:{conn.port}/{conn.database}
                     </td>
                     <td className="td">
-                      <span className={`badge ${conn.status === 'connected' ? 'connected' : 'disconnected'}`}>
-                        {conn.status.toUpperCase()}
+                      <span className={`badge ${(conn.status || 'connected') === 'connected' ? 'connected' : 'disconnected'}`}>
+                        {(conn.status || 'connected').toUpperCase()}
                       </span>
                     </td>
                     <td className="td" style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>

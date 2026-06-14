@@ -22,8 +22,8 @@ export const dashboardAPI = {
 };
 
 export const logsAPI = {
-  getLogs: ({ page = 1, pageSize = 10, search = '', source = '', severity = '' } = {}) =>
-    http.get('/logs', { params: { page, limit: pageSize, search, source, severity } }),
+  getLogs: ({ page = 1, pageSize = 10, limit, search = '', source = '', severity = '', range = '24h' } = {}) =>
+    http.get('/logs', { params: { page, limit: limit || pageSize, search, source, severity, range } }),
   getLog: (id) => http.get(`/logs/${id}`),
   getTimeline: (range = '24h') => http.get('/logs/timeline', { params: { range } }),
   getSeverity: (range = '24h') => http.get('/logs/severity', { params: { range } }),
@@ -56,9 +56,9 @@ export const virusTotalAPI = {
   scanIp: (ip) => http.get(`/virustotal/ip/${ip}`)
 };
 
-
+export const askAiAPI = {
   runMl: (payload) => http.post('/askai/ml', payload),
-  getMl: (id) => http.get(`/askai/ml/${id}`),
+  getMl: (id) => http.get(`/askai/ml/${id}`)
 };
 
 export const rulesAPI = {
@@ -112,7 +112,10 @@ export const dbConnectionAPI = {
  * @param {function} onAlert - called with parsed alert object
  */
 export function createSSEStream(onLog, onAlert) {
-  const es = new EventSource('/api/stream', { withCredentials: true });
+  // Point directly to backend port 3001 in development mode to bypass dev-proxy SSE buffering issues
+  const isDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+  const baseUrl = isDev ? 'http://localhost:3001' : window.location.origin;
+  const es = new EventSource(`${baseUrl}/api/stream`, { withCredentials: true });
 
   es.addEventListener('log', (e) => {
     try { onLog(JSON.parse(e.data)); } catch (_) {}

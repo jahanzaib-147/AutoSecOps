@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { auditAPI } from '../services/api';
 
 // ==========================================
 // HIGH-CONTRAST SECURE CUSTOM INLINE SVGS
@@ -46,30 +47,27 @@ const AuditTrail = () => {
   }, []);
 
   const [search, setSearch] = useState('');
+  const [logs, setLogs] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const mockLogs = [
-    { id: 101, time: '2026-05-27T10:14:22Z', user: 'Operator Prime', role: 'ADMIN', action: 'FIREWALL_RULE_ADDED', target: 'DMZ_Inbound_Block', ip: '192.168.1.105', type: 'create' },
-    { id: 102, time: '2026-05-27T09:42:01Z', user: 'Sarah Connor', role: 'ANALYST', action: 'ALERT_RESOLVED', target: 'SQLi_Attempt_#4922', ip: '10.0.5.22', type: 'update' },
-    { id: 103, time: '2026-05-27T08:15:33Z', user: 'James Carter', role: 'ANALYST', action: 'PLAYBOOK_EXECUTED', target: 'Isolate_Compromised_Node', ip: '10.0.5.18', type: 'execute' },
-    { id: 104, time: '2026-05-26T22:05:11Z', user: 'Operator Prime', role: 'ADMIN', action: 'USER_DELETED', target: 'temp_contractor_1', ip: '192.168.1.105', type: 'delete' },
-    { id: 105, time: '2026-05-26T18:30:00Z', user: 'SYSTEM_DAEMON', role: 'SYSTEM', action: 'DB_SYNC_COMPLETED', target: 'Threat_Intel_Matrix', ip: 'localhost', type: 'system' },
-    { id: 106, time: '2026-05-26T14:12:45Z', user: 'Operator Prime', role: 'ADMIN', action: 'MFA_POLICY_OVERRIDE', target: 'Global_Security_Settings', ip: '192.168.1.105', type: 'delete' },
-  ];
+  useEffect(() => {
+    auditAPI.list()
+      .then(res => setLogs(Array.isArray(res.data) ? res.data : []))
+      .catch(() => setLogs([]))
+      .finally(() => setIsLoading(false));
+  }, []);
 
-  const filteredLogs = mockLogs.filter(log => 
-    log.user.toLowerCase().includes(search.toLowerCase()) || 
-    log.action.toLowerCase().includes(search.toLowerCase()) ||
-    log.target.toLowerCase().includes(search.toLowerCase())
+  const filteredLogs = logs.filter(log =>
+    (log.user_id?.name || '').toLowerCase().includes(search.toLowerCase()) ||
+    (log.action || '').toLowerCase().includes(search.toLowerCase()) ||
+    (log.resource || '').toLowerCase().includes(search.toLowerCase())
   );
 
-  const getBadgeStyle = (type) => {
-    switch(type) {
-      case 'create': return { color: 'var(--green)', borderColor: 'var(--green)', background: 'rgba(0,229,160,0.1)' };
-      case 'delete': return { color: 'var(--rose)', borderColor: 'var(--rose)', background: 'rgba(255,59,110,0.1)' };
-      case 'execute': return { color: 'var(--violet)', borderColor: 'var(--violet)', background: 'rgba(168,85,247,0.1)' };
-      case 'system': return { color: 'var(--text-secondary)', borderColor: 'var(--text-secondary)', background: 'rgba(255,255,255,0.05)' };
-      default: return { color: 'var(--cyan)', borderColor: 'var(--cyan)', background: 'rgba(0,200,255,0.1)' };
-    }
+  const getBadgeStyle = (action = '') => {
+    if (action.includes('CREATED')) return { color: 'var(--green)', borderColor: 'var(--green)', background: 'rgba(0,229,160,0.1)' };
+    if (action.includes('DELETED')) return { color: 'var(--rose)', borderColor: 'var(--rose)', background: 'rgba(255,59,110,0.1)' };
+    if (action.includes('UPDATED') || action.includes('ACKNOWLEDGED')) return { color: 'var(--cyan)', borderColor: 'var(--cyan)', background: 'rgba(0,200,255,0.1)' };
+    return { color: 'var(--violet)', borderColor: 'var(--violet)', background: 'rgba(168,85,247,0.1)' };
   };
 
   return (
@@ -112,26 +110,25 @@ const AuditTrail = () => {
                 </tr>
               </thead>
               <tbody>
-                {filteredLogs.map(log => (
-                  <tr key={log.id} style={{ borderBottom: '1px solid var(--border)', transition: 'background-color 0.2s' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.02)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+                {isLoading ? (
+                  <tr><td colSpan={5} className="td" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-secondary)' }}>Loading audit logs...</td></tr>
+                ) : filteredLogs.length > 0 ? filteredLogs.map(log => (
+                  <tr key={log._id} style={{ borderBottom: '1px solid var(--border)', transition: 'background-color 0.2s' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.02)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
                     <td className="td" style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', fontSize: '11px' }}>
-                      {new Date(log.time).toLocaleString()}
+                      {new Date(log.timestamp).toLocaleString()}
                     </td>
                     <td className="td">
-                      <div style={{ fontWeight: 'bold', color: '#fff' }}>{log.user}</div>
-                      <div style={{ fontSize: '10px', color: log.role === 'ADMIN' ? 'var(--violet)' : 'var(--cyan)', fontFamily: 'var(--font-mono)' }}>[{log.role}]</div>
+                      <div style={{ fontWeight: 'bold', color: '#fff' }}>{log.user_id?.name || 'System'}</div>
+                      <div style={{ fontSize: '10px', color: 'var(--cyan)', fontFamily: 'var(--font-mono)' }}>[{log.user_id?.email || 'N/A'}]</div>
                     </td>
                     <td className="td">
-                      <span className="action-badge" style={getBadgeStyle(log.type)}>{log.action}</span>
+                      <span className="action-badge" style={getBadgeStyle(log.action)}>{log.action}</span>
                     </td>
-                    <td className="td" style={{ fontWeight: '500' }}>{log.target}</td>
-                    <td className="td" style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-dim)' }}>{log.ip}</td>
+                    <td className="td" style={{ fontWeight: '500' }}>{log.resource}</td>
+                    <td className="td" style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-dim)' }}>{log.ipAddress || '127.0.0.1'}</td>
                   </tr>
-                ))}
-                {filteredLogs.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="td" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-secondary)' }}>No cryptographic records match your query.</td>
-                  </tr>
+                )) : (
+                  <tr><td colSpan={5} className="td" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-secondary)' }}>No audit records found.</td></tr>
                 )}
               </tbody>
             </table>

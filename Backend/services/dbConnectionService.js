@@ -470,7 +470,7 @@ const dbConnectionService = {
 
       console.log(`[Log Sync] Syncing ${connections.length} database connection(s)...`);
       for (const conn of connections) {
-        await this.syncLogsFromConnection(conn);
+        await dbConnectionService.syncLogsFromConnection(conn);
       }
     } catch (err) {
       console.error('[Log Sync] Error running syncAllConnections:', err);
@@ -480,9 +480,13 @@ const dbConnectionService = {
   // Start the background runner
   startLogSyncRunner() {
     console.log('[Log Sync] Initializing log sync runner (60s interval)');
-    // Run every 60s
+    // Run every 60s - call the service directly to avoid relying on `this` binding
     setInterval(() => {
-      this.syncAllConnections().catch(e => console.error('[Log Sync Interval Error]', e));
+      try {
+        dbConnectionService.syncAllConnections().catch(e => console.error('[Log Sync Interval Error]', e));
+      } catch (err) {
+        console.error('[Log Sync Interval Error - syncAllConnections call failed]:', err);
+      }
     }, 60000);
   }
 };

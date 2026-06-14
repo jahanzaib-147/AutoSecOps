@@ -1,16 +1,14 @@
 const express = require('express');
 const { requireAuth } = require('../middleware/auth');
 const { requirePermission } = require('../middleware/rbac');
-const { getIpInfo } = require('../services/virusTotalService');
+const { getIpReport } = require('../services/virusTotalService');
 
 function virusTotalRoutes() {
   const router = express.Router();
 
-  // GET /api/virustotal/ip/:ip
-  router.get('/ip/:ip', requireAuth, requirePermission('virustotal:read'), async (req, res, next) => {
+  router.get('/ip/:ip', requireAuth, async (req, res, next) => {
     try {
-      const ip = req.params.ip;
-      const data = await getIpInfo(ip);
+      const data = await getIpReport(req.params.ip);
       res.json(data);
     } catch (err) {
       next(err);

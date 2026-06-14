@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { dashboardAPI, alertsAPI, logsAPI, createSSEStream } from '../services/api';
+import { dashboardAPI, logsAPI, createSSEStream } from '../services/api';
 
 const ShieldIcon = ({ size = 20, style = {} }) => (
   <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={style}>
@@ -983,9 +983,8 @@ const Dashboard = () => {
 
     const fetchAll = async () => {
       try {
-        const [summaryRes, alertsRes, sourcesRes, timelineRes, severityRes] = await Promise.allSettled([
+        const [summaryRes, sourcesRes, timelineRes, severityRes] = await Promise.allSettled([
           dashboardAPI.getSummary(),
-          alertsAPI.getAlerts({ pageSize: 1 }),
           dashboardAPI.getTopSources(5),
           logsAPI.getTimeline('24h'),
           logsAPI.getSeverity('24h'),
@@ -995,17 +994,14 @@ const Dashboard = () => {
 
         if (summaryRes.status === 'fulfilled') {
           const s = summaryRes.value?.data;
-          if (s?.logVolume != null)    setLiveVolume(Number(s.logVolume));
-          if (s?.systemHealth != null) setSysHealth(s.systemHealth);
-          if (s?.uniqueSources != null) setUniqueIPs(s.uniqueSources);
-        }
-        if (alertsRes.status === 'fulfilled') {
-          const a = alertsRes.value?.data;
-          const tot = a?.total ?? a?.count ?? null;
-          if (tot != null) setActiveAlarms(tot);
+          if (s?.logVolume != null)     setLiveVolume(Number(s.logVolume));
+          if (s?.systemHealth != null)  setSysHealth(s.systemHealth);
+          if (s?.uniqueSources != null) setUniqueIPs(Number(s.uniqueSources));
+          if (s?.activeAlerts != null)  setActiveAlarms(Number(s.activeAlerts));
         }
         if (sourcesRes.status === 'fulfilled') {
-          setTopSources(Array.isArray(sourcesRes.value?.data) ? sourcesRes.value.data : []);
+          const src = sourcesRes.value?.data;
+          setTopSources(Array.isArray(src) ? src : []);
         }
         if (timelineRes.status === 'fulfilled') {
           const pts = timelineRes.value?.data?.data;
