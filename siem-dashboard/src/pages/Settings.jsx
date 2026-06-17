@@ -590,7 +590,10 @@ function injectCSS() {
 
 const Settings = () => {
   // Styles Injection
-  useEffect(() => { injectCSS(); }, []);
+  useEffect(() => {
+    document.title = "Preferences & Settings | AutoSecOops";
+    injectCSS();
+  }, []);
 
   // Screen-size trackers
   const [isLargeScreen, setIsLargeScreen] = useState(true);
@@ -684,8 +687,8 @@ const Settings = () => {
               <ShieldIcon size={22} style={{ color: 'var(--cyan)' }} />
             </div>
             <div>
-              <div className="brand-name">AUTO<span>SEC</span>OPS</div>
-              <div className="brand-sub">SOAR / SIEM SECURITY PLATFORM &nbsp;·&nbsp; PREFERENCES CONTROL</div>
+              <div className="brand-name">SYSTEM <span>PREFERENCES</span></div>
+              <div className="brand-sub">AUTOSECOPS SIEM &nbsp;·&nbsp; GLOBAL ENVIRONMENT SETTINGS</div>
             </div>
           </div>
           <div className="header-actions">

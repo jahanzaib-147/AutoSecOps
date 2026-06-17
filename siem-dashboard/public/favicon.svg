@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <!-- Cyan to Blue gradient for the logo highlights -->
+    <linearGradient id="primaryGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00f0ff" />
+      <stop offset="100%" stop-color="#2563eb" />
+    </linearGradient>
+    
+    <!-- Outer rim glowing border gradient -->
+    <linearGradient id="rimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00f0ff" stop-opacity="0.8" />
+      <stop offset="100%" stop-color="#2563eb" stop-opacity="0.3" />
+    </linearGradient>
+
+    <!-- Glow filter for that high-tech cyber feeling -->
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+  
+  <!-- Sleek, dark semi-transparent circular badge so it pops on dark/light tabs without square white borders -->
+  <circle cx="256" cy="256" r="220" fill="#111318" stroke="url(#rimGrad)" stroke-width="12" />
+  
+  <!-- Outer Shield Contour -->
+  <path d="M256,110 L380,150 C380,280 320,360 256,410 C192,360 132,280 132,150 Z" 
+        fill="none" 
+        stroke="url(#primaryGrad)" 
+        stroke-width="14" 
+        stroke-linejoin="round"
+        filter="url(#glow)" />
+        
+  <!-- Inner Shield Accent Line -->
+  <path d="M256,140 L350,172 C350,265 305,330 256,372 C207,330 162,265 162,172 Z" 
+        fill="none" 
+        stroke="url(#primaryGrad)" 
+        stroke-width="4" 
+        stroke-opacity="0.5" 
+        stroke-linejoin="round" />
+
+  <!-- Lock Shackle -->
+  <path d="M220,250 V215 C220,195 236,180 256,180 C276,180 292,195 292,215 V250" 
+        fill="none" 
+        stroke="url(#primaryGrad)" 
+        stroke-width="10" 
+        stroke-linecap="round" />
+
+  <!-- Lock Body -->
+  <rect x="204" y="244" width="104" height="76" rx="14" 
+        fill="url(#primaryGrad)" />
+        
+  <!-- Keyhole in the lock body -->
+  <circle cx="256" cy="274" r="10" fill="#111318" />
+  <polygon points="252,274 260,274 263,302 249,302" fill="#111318" />
+</svg>

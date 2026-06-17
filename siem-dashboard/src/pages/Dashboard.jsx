@@ -943,7 +943,10 @@ const SparkLine = ({ color, accent }) => {
 };
 
 const Dashboard = () => {
-  useEffect(() => { injectCSS(); }, []);
+  useEffect(() => {
+    document.title = "SOC Operational Dashboard | AutoSecOops";
+    injectCSS();
+  }, []);
 
   const [liveVolume, setLiveVolume] = useState(0);
   const [activeAlarms, setActiveAlarms] = useState(0);
@@ -1264,8 +1267,8 @@ const Dashboard = () => {
               <ShieldIcon size={22} style={{ color: '#00c8ff' }} />
             </div>
             <div>
-              <div className="brand-name">AUTO<span>SEC</span>OPS</div>
-              <div className="brand-sub">SOAR / SIEM SECURITY PLATFORM &nbsp;·&nbsp; OPERATIONAL</div>
+              <div className="brand-name">OPERATIONAL <span>DASHBOARD</span></div>
+              <div className="brand-sub">AUTOSECOPS SIEM &nbsp;·&nbsp; REAL-TIME SECURITY OPERATIONS</div>
             </div>
           </div>
           <div className="header-actions">

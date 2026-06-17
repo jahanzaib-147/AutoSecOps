@@ -69,6 +69,7 @@ const SparkLine = ({ data, color }) => {
 
 const SystemHealth = () => {
   useEffect(() => {
+    document.title = "System Health | AutoSecOops";
     if (!document.getElementById('sys-health-css')) {
       const s = document.createElement('style'); s.id = 'sys-health-css'; s.textContent = CSS; document.head.appendChild(s);
     }
@@ -116,7 +117,7 @@ const SystemHealth = () => {
               <ActivityIcon size={24} style={{ color: 'var(--cyan)' }} />
             </div>
             <div>
-              <h1 style={{ fontSize: '20px', fontWeight: 'bold', margin: 0 }}>AUTO<span style={{ color: 'var(--cyan)' }}>SEC</span>OPS_HEALTH</h1>
+              <h1 style={{ fontSize: '20px', fontWeight: 'bold', margin: 0 }}>AUTO<span style={{ color: 'var(--cyan)' }}>SEC</span>OPS HEALTH</h1>
               <p style={{ fontSize: '10px', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', margin: '4px 0 0 0', letterSpacing: '0.1em' }}>PLATFORM TELEMETRY & LATENCY MONITOR</p>
             </div>
           </div>

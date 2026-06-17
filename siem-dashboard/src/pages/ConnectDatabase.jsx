@@ -622,7 +622,10 @@ function injectCSS() {
 
 const ConnectDatabase = () => {
   // Styles Injection
-  useEffect(() => { injectCSS(); }, []);
+  useEffect(() => {
+    document.title = "Database Connections | AutoSecOops";
+    injectCSS();
+  }, []);
 
   // Screen-size trackers
   const [isLargeScreen, setIsLargeScreen] = useState(true);
@@ -864,8 +867,8 @@ const ConnectDatabase = () => {
               <StorageIcon size={22} style={{ color: 'var(--cyan)' }} />
             </div>
             <div>
-              <div className="brand-name">AUTO<span>SEC</span>OPS</div>
-              <div className="brand-sub">SOAR / SIEM SECURITY PLATFORM &nbsp;·&nbsp; DATABASE CORRIDORS</div>
+              <div className="brand-name">DATABASE <span>CONNECTIONS</span></div>
+              <div className="brand-sub">AUTOSECOPS SIEM &nbsp;·&nbsp; DATA INGESTION GATEWAYS</div>
             </div>
           </div>
           <div className="header-actions">

@@ -7,6 +7,7 @@ const { requirePermission } = require('../middleware/rbac');
 const { findCompanyByApiKey } = require('../services/companyService');
 const { processLogsAgainstRules } = require('../services/ruleEngineService');
 const { pushEvent } = require('../services/sseService');
+const { autoDiscoverAssets } = require('../services/assetDiscoveryService');
 const geoip = require('geoip-lite');
 
 const ingestSchema = z.object({
@@ -118,6 +119,9 @@ function logRoutes() {
 
       // Fire-and-forget: Pass to async Rule Engine for Alert generation using inserted docs
       processLogsAgainstRules(company._id, insertedDocs).catch(err => console.error('[Rule Engine Hand-off Error]', err));
+
+      // Fire-and-forget: Scan logs for new assets
+      autoDiscoverAssets(company._id, insertedDocs).catch(err => console.error('[Asset Auto-Discovery Error]', err));
 
       res.status(201).json({ success: true, inserted: insertedCount });
     } catch (err) {

@@ -93,6 +93,34 @@ function alertCompatRoutes() {
       alert.resolvedBy = req.auth.user._id;
       alert.resolvedAt = new Date();
       alert.status = 'resolved';
+      
+      const { classification, trafficDirection, actionsTaken, investigation, remarks } = req.body;
+      
+      alert.triageData = {
+        classification: classification !== undefined ? classification : undefined,
+        trafficDirection: trafficDirection !== undefined ? trafficDirection : undefined,
+        actionsTaken: actionsTaken !== undefined ? actionsTaken : undefined,
+        investigation: investigation !== undefined ? investigation : undefined,
+        remarks: remarks !== undefined ? remarks : undefined
+      };
+
+      if (classification !== undefined) alert.classification = classification;
+      if (trafficDirection !== undefined) alert.trafficDirection = trafficDirection;
+      if (actionsTaken !== undefined) alert.actionsTaken = actionsTaken;
+      if (investigation !== undefined) alert.investigation = investigation;
+      if (remarks !== undefined) {
+        alert.remarks = remarks;
+        alert.detail = remarks;
+      } else {
+        // Fallback for older client code/tests sending detail or detial
+        const detail = typeof req.body.detail === 'string' ? req.body.detail.trim() : (typeof req.body.detial === 'string' ? req.body.detial.trim() : undefined);
+        if (detail !== undefined) {
+          alert.detail = detail;
+          alert.remarks = detail;
+          alert.triageData.remarks = detail;
+        }
+      }
+
       await alert.save();
       res.json({ success: true, alert });
     } catch (err) {

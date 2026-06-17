@@ -20,6 +20,9 @@ import Register from './pages/Register';
 import AuditTrail from './pages/AuditTrail';
 import ThreatMap from './pages/ThreatMap';
 import SystemHealth from './pages/SystemHealth';
+import Playbooks from './pages/Playbooks';
+import Assets from './pages/Assets';
+import AskAI from './pages/AskAI';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { usePermissions, PERMISSIONS } from './auth/usePermissions';
 
@@ -77,6 +80,9 @@ function AppShell() {
             {/* logs:read */}
             <Route path="/logs"             element={<RequirePermission permission={PERMISSIONS.LOGS_READ}><Logs /></RequirePermission>} />
 
+            {/* assets:read */}
+            <Route path="/assets"           element={<RequirePermission permission={PERMISSIONS.ASSETS_READ}><Assets /></RequirePermission>} />
+
             {/* alerts:read */}
             <Route path="/alerts"           element={<RequirePermission permission={PERMISSIONS.ALERTS_READ}><Alerts /></RequirePermission>} />
 
@@ -86,11 +92,14 @@ function AppShell() {
             {/* reports:read */}
             <Route path="/reports"          element={<RequirePermission permission={PERMISSIONS.REPORTS_READ}><Reports /></RequirePermission>} />
 
-            {/* askai:read - PENDING MODULE */}
-            {/* <Route path="/ask-ai"           element={<RequirePermission permission={PERMISSIONS.ASKAI_READ}><AskAI /></RequirePermission>} /> */}
+            {/* askai:read */}
+            <Route path="/ask-ai"           element={<RequirePermission permission={PERMISSIONS.ASKAI_READ}><AskAI /></RequirePermission>} />
 
             {/* rules:read - L2 and above */}
             <Route path="/rules"            element={<RequirePermission permission={PERMISSIONS.RULES_READ}><Rules /></RequirePermission>} />
+
+            {/* playbooks */}
+            <Route path="/playbooks"        element={<RequirePermission permission={PERMISSIONS.ALERTS_READ}><Playbooks /></RequirePermission>} />
 
             {/* audit:read - L3 and admin */}
             <Route path="/audit-trail"      element={<RequirePermission permission={PERMISSIONS.AUDIT_READ}><AuditTrail /></RequirePermission>} />

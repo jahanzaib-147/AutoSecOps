@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { supportAPI } from '../services/api';
 
 // ==========================================
 // HIGH-CONTRAST SECURE CUSTOM INLINE SVGS
@@ -725,6 +726,47 @@ const CSS = `
   border-top: 1px solid var(--border);
   margin-top: 24px;
 }
+
+/* SUPPORT TICKET FORM STYLES */
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.form-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  text-align: left;
+}
+.form-input, .form-select, .form-textarea {
+  width: 100%;
+  background-color: var(--bg2);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  outline: none;
+  transition: all 0.2s ease;
+}
+.form-input:focus, .form-select:focus, .form-textarea:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 10px var(--cyan-glow);
+}
+.form-textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+.form-select option {
+  background-color: var(--bg2);
+  color: var(--text-primary);
+}
 `;
 
 function injectCSS() {
@@ -738,7 +780,10 @@ function injectCSS() {
 
 const Support = () => {
   // Styles Injection
-  useEffect(() => { injectCSS(); }, []);
+  useEffect(() => {
+    document.title = "Help & Support | AutoSecOops";
+    injectCSS();
+  }, []);
 
   // Screen-size trackers
   const [isLargeScreen, setIsLargeScreen] = useState(true);
@@ -747,6 +792,36 @@ const Support = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedFaqs, setExpandedFaqs] = useState(new Set());
   const [toasts, setToasts] = useState([]);
+
+  // Support Ticket Form State
+  const [ticketSubject, setTicketSubject] = useState('');
+  const [ticketCategory, setTicketCategory] = useState('Technical Bug');
+  const [ticketDescription, setTicketDescription] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleSubmitTicket = async (e) => {
+    e.preventDefault();
+    if (!ticketSubject.trim() || !ticketDescription.trim()) {
+      showToast('ERROR', 'Please fill in both the Subject and Description fields.', 'error');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      await supportAPI.createTicket({
+        subject: ticketSubject,
+        category: ticketCategory,
+        description: ticketDescription,
+      });
+      showToast('ESCALATION_SUCCESS', 'Support ticket opened and email dispatched to admin.', 'success');
+      setTicketSubject('');
+      setTicketDescription('');
+    } catch (err) {
+      console.error(err);
+      showToast('ESCALATION_FAILED', 'Failed to submit support request to server.', 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   useEffect(() => {
     const handleResize = () => {
@@ -950,8 +1025,8 @@ const Support = () => {
               <HelpIcon size={22} style={{ color: 'var(--cyan)' }} />
             </div>
             <div>
-              <div className="brand-name">AUTO<span>SEC</span>OPS</div>
-              <div className="brand-sub">SOAR / SIEM SECURITY PLATFORM &nbsp;·&nbsp; HELP & SUPPORT</div>
+              <div className="brand-name">HELP & <span>SUPPORT</span></div>
+              <div className="brand-sub">AUTOSECOPS SIEM &nbsp;·&nbsp; SOC ESCALATION PORTAL</div>
             </div>
           </div>
           <div className="header-actions">
@@ -1049,6 +1124,68 @@ const Support = () => {
           )}
         </div>
 
+        {/* Support Ticket Submission Form */}
+        <div className="panel" style={{ marginBottom: '24px' }}>
+          <div className="panel-header">
+            <MailIcon size={20} style={{ color: 'var(--cyan)' }} />
+            <h2 className="panel-title">DISPATCH ESCALATION EMAIL TICKET</h2>
+          </div>
+
+          <form onSubmit={handleSubmitTicket} style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div className="grid-two">
+              <div className="form-group">
+                <label className="form-label">Category</label>
+                <select
+                  value={ticketCategory}
+                  onChange={(e) => setTicketCategory(e.target.value)}
+                  className="form-select"
+                >
+                  <option value="Getting Started">Getting Started</option>
+                  <option value="Database Connections">Database Connections</option>
+                  <option value="Technical Bug">Technical Bug</option>
+                  <option value="Feature Request">Feature Request</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Subject</label>
+                <input
+                  type="text"
+                  id="ticket-subject-input"
+                  placeholder="Enter ticket subject..."
+                  value={ticketSubject}
+                  onChange={(e) => setTicketSubject(e.target.value)}
+                  className="form-input"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Message / Description</label>
+              <textarea
+                placeholder="Describe your issue or feedback in detail..."
+                value={ticketDescription}
+                onChange={(e) => setTicketDescription(e.target.value)}
+                className="form-textarea"
+                required
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '8px' }}>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="btn btn-action"
+                style={{ width: 'auto', minWidth: '150px', padding: '10px 24px' }}
+              >
+                <span>{isSubmitting ? 'DISPATCHING...' : 'SEND TICKET'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
         {/* Direct Contact Support Channels */}
         <div className="panel" style={{ marginBottom: '24px' }}>
           <div className="panel-header">
@@ -1068,7 +1205,17 @@ const Support = () => {
                   <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: 0 }}>{opt.description}</p>
                   <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--cyan)', fontWeight: 'bold', margin: '4px 0 12px 0' }}>{opt.contact}</span>
                   <button
-                    onClick={() => showToast('TACTICAL_ESCALATION', `Dispatching ${opt.title} socket connection rules...`, 'success')}
+                    onClick={() => {
+                      if (opt.title === 'Email Support') {
+                        const el = document.getElementById('ticket-subject-input');
+                        if (el) {
+                          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          setTimeout(() => el.focus(), 500);
+                        }
+                      } else {
+                        showToast('TACTICAL_ESCALATION', `Dispatching ${opt.title} socket connection rules...`, 'success');
+                      }
+                    }}
                     className="btn btn-action"
                   >
                     {opt.action}

@@ -527,7 +527,10 @@ function injectCSS() {
 
 const Reports = () => {
   // Styles Injection
-  useEffect(() => { injectCSS(); }, []);
+  useEffect(() => {
+    document.title = "Security Reports | AutoSecOops";
+    injectCSS();
+  }, []);
 
   // States
   const [reports, setReports] = useState([]);
@@ -639,8 +642,8 @@ const Reports = () => {
               <ShieldIcon size={22} style={{ color: 'var(--cyan)' }} />
             </div>
             <div>
-              <div className="brand-name">AUTO<span>SEC</span>OPS</div>
-              <div className="brand-sub">SOAR / SIEM SECURITY PLATFORM &nbsp;·&nbsp; REPORTS GATEWAY</div>
+              <div className="brand-name">COMPLIANCE <span>REPORTS</span></div>
+              <div className="brand-sub">AUTOSECOPS SIEM &nbsp;·&nbsp; EXECUTIVE SUMMARY & COMPLIANCE GATEWAY</div>
             </div>
           </div>
           <div className="header-actions">

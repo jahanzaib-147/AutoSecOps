@@ -24,10 +24,11 @@ function settingRoutes() {
   // PUT update settings
   router.put('/', async (req, res, next) => {
     try {
+      const { company_id, _id, ...cleanBody } = req.body;
       const settings = await Setting.findOneAndUpdate(
         { company_id: req.auth.company_id },
         { 
-          $set: req.body,
+          $set: cleanBody,
           updatedBy: req.auth.user._id
         },
         { new: true, upsert: true }

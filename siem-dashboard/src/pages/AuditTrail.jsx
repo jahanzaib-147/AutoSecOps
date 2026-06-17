@@ -41,6 +41,7 @@ const CSS = `
 
 const AuditTrail = () => {
   useEffect(() => {
+    document.title = "Audit Trail | AutoSecOops";
     if (!document.getElementById('audit-css')) {
       const s = document.createElement('style'); s.id = 'audit-css'; s.textContent = CSS; document.head.appendChild(s);
     }
@@ -80,7 +81,7 @@ const AuditTrail = () => {
               <HistoryIcon size={24} style={{ color: 'var(--violet)', marginLeft: '11px', marginTop: '11px' }} />
             </div>
             <div>
-              <h1 style={{ fontSize: '20px', fontWeight: 'bold', margin: 0 }}>AUTO<span style={{ color: 'var(--cyan)' }}>SEC</span>OPS_AUDIT</h1>
+              <h1 style={{ fontSize: '20px', fontWeight: 'bold', margin: 0 }}>AUTO<span style={{ color: 'var(--cyan)' }}>SEC</span>OPS AUDIT</h1>
               <p style={{ fontSize: '10px', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', margin: '4px 0 0 0', letterSpacing: '0.1em' }}>CRYPTOGRAPHIC ACCOUNTABILITY TRAIL</p>
             </div>
           </div>

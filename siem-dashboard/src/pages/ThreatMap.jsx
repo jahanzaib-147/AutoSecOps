@@ -34,6 +34,7 @@ const CSS = `
 
 const ThreatMap = () => {
   useEffect(() => {
+    document.title = "Threat Intelligence Map | AutoSecOops";
     if (!document.getElementById('threatmap-css')) {
       const s = document.createElement('style'); s.id = 'threatmap-css'; s.textContent = CSS; document.head.appendChild(s);
     }
@@ -223,7 +224,7 @@ const ThreatMap = () => {
               <CrosshairIcon size={24} style={{ color: 'var(--rose)' }} />
             </div>
             <div>
-              <h1 style={{ fontSize: '20px', fontWeight: 'bold', margin: 0 }}>AUTO<span style={{ color: 'var(--cyan)' }}>SEC</span>OPS_MAP</h1>
+              <h1 style={{ fontSize: '20px', fontWeight: 'bold', margin: 0 }}>AUTO<span style={{ color: 'var(--cyan)' }}>SEC</span>OPS MAP</h1>
               <p style={{ fontSize: '10px', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', margin: '4px 0 0 0', letterSpacing: '0.1em' }}>GEOSPATIAL INGRESS TRAJECTORY</p>
             </div>
           </div>

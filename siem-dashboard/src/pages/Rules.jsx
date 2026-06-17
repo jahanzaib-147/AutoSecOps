@@ -620,7 +620,10 @@ function injectCSS() {
 
 const Rules = () => {
   // Styles Injection
-  useEffect(() => { injectCSS(); }, []);
+  useEffect(() => {
+    document.title = "Detection Rules | AutoSecOops";
+    injectCSS();
+  }, []);
 
   // Screen-size responsive hooks
   const [isLargeScreen, setIsLargeScreen] = useState(true);
@@ -802,8 +805,8 @@ const Rules = () => {
               <ShieldIcon size={22} style={{ color: 'var(--cyan)' }} />
             </div>
             <div>
-              <div className="brand-name">AUTO<span>SEC</span>OPS</div>
-              <div className="brand-sub">SOAR / SIEM SECURITY PLATFORM &nbsp;·&nbsp; SIGNATURE ENGINE</div>
+              <div className="brand-name">DETECTION <span>RULES</span></div>
+              <div className="brand-sub">AUTOSECOPS SIEM &nbsp;·&nbsp; CORRELATION & SIGNATURE ENGINE</div>
             </div>
           </div>
           <div className="header-actions">

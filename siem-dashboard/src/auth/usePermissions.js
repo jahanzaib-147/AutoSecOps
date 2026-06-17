@@ -26,6 +26,7 @@ export const PERMISSIONS = {
   QUERY_RUN:       'query:run',
   INGESTION_BAT:   'ingestion:bat:download',
   ASSETS_READ:     'assets:read',
+  ASSETS_WRITE:    'assets:write',
   IPBLOCK_READ:    'ipblock:read',
   IPBLOCK_WRITE:   'ipblock:write',
   VIRUSTOTAL_READ: 'virustotal:read',

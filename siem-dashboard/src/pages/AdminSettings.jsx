@@ -318,7 +318,10 @@ function injectCSS() {
 
 const AdminSettings = () => {
   // Styles Injection
-  useEffect(() => { injectCSS(); }, []);
+  useEffect(() => {
+    document.title = "Admin Control Panel | AutoSecOops";
+    injectCSS();
+  }, []);
 
   // Screen-size responsive hooks
   const [isLargeScreen, setIsLargeScreen] = useState(true);
@@ -698,8 +701,8 @@ const AdminSettings = () => {
               <ShieldIcon size={22} style={{ color: 'var(--cyan)' }} />
             </div>
             <div>
-              <div className="brand-name">AUTO<span>SEC</span>OPS</div>
-              <div className="brand-sub">SOAR / SIEM SECURITY PLATFORM &nbsp;·&nbsp; CONTROL PANEL</div>
+              <div className="brand-name">ADMIN <span>CONTROL PANEL</span></div>
+              <div className="brand-sub">AUTOSECOPS SIEM &nbsp;·&nbsp; ROLE-BASED ACCESS CONTROL</div>
             </div>
           </div>
           <div className="header-actions">

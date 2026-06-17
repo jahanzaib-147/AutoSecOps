@@ -119,6 +119,28 @@ const ClockIcon = ({ className = "text-cyan-400", size = 18, style = {} }) => (
   </svg>
 );
 
+const DocumentIcon = ({ className = "text-cyan-400", size = 18, style = {} }) => (
+  <svg 
+    xmlns="http://www.w3.org/2000/svg" 
+    width={size} 
+    height={size} 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round" 
+    style={{ minWidth: size, minHeight: size, ...style }}
+    className={className}
+  >
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+    <polyline points="14 2 14 8 20 8" />
+    <line x1="16" y1="13" x2="8" y2="13" />
+    <line x1="16" y1="17" x2="8" y2="17" />
+    <polyline points="10 9 9 9 8 9" />
+  </svg>
+);
+
 // ==========================================
 // CENTRAL THEME STYLES INJECTION
 // ==========================================
@@ -723,6 +745,51 @@ const CSS = `
   padding: 24px 0 8px;
   border-top: 1px solid var(--border);
 }
+
+/* ==========================================
+   RESOLVE MODAL STYLES ADDED
+   ========================================== */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 9999;
+  background: rgba(3, 6, 15, 0.85); backdrop-filter: blur(8px);
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+}
+.modal-content {
+  background: var(--bg1); border: 1px solid var(--cyan);
+  border-radius: 12px; width: 100%; max-width: 650px;
+  box-shadow: 0 0 30px rgba(0, 200, 255, 0.15);
+  display: flex; flex-direction: column; overflow: hidden;
+  animation: modalIn 0.3s ease-out;
+}
+@keyframes modalIn { 
+  from { opacity: 0; transform: translateY(20px) scale(0.95); } 
+  to { opacity: 1; transform: translateY(0) scale(1); } 
+}
+.modal-header { padding: 20px 24px; border-bottom: 1px solid var(--border); background: var(--bg2); display: flex; justify-content: space-between; align-items: center; }
+.modal-title { font-family: var(--font-mono); font-size: 16px; color: var(--cyan); font-weight: 700; display: flex; align-items: center; gap: 10px;}
+.modal-body { padding: 24px; display: flex; flex-direction: column; gap: 20px; max-height: 70vh; overflow-y: auto; }
+.modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); background: var(--bg2); display: flex; justify-content: flex-end; gap: 12px; }
+
+.form-group { display: flex; flex-direction: column; gap: 8px; }
+.form-label { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); letter-spacing: 0.05em; text-transform: uppercase; }
+.form-select, .form-textarea {
+  background: var(--bg0); border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text-primary); font-family: var(--font-mono); font-size: 13px; padding: 10px; outline: none; transition: border-color 0.2s;
+}
+.form-select:focus, .form-textarea:focus { border-color: var(--cyan); }
+.form-textarea { resize: vertical; min-height: 80px; }
+
+.checkbox-group { display: flex; flex-direction: column; gap: 10px; background: rgba(3,6,15,0.7); padding: 16px; border-radius: 8px; border: 1px solid var(--border); }
+.checkbox-label { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-primary); cursor: pointer; user-select: none; }
+.checkbox-input { appearance: none; width: 16px; height: 16px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg0); outline: none; cursor: pointer; position: relative; }
+.checkbox-input:checked { background: var(--cyan); border-color: var(--cyan); }
+.checkbox-input:checked::after { 
+  content: ''; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; 
+  border: solid var(--bg0); border-width: 0 2px 2px 0; transform: rotate(45deg); 
+}
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
 `;
 
 function injectCSS() {
@@ -736,7 +803,10 @@ function injectCSS() {
 
 const Alerts = () => {
   // Styles Injection
-  useEffect(() => { injectCSS(); }, []);
+  useEffect(() => {
+    document.title = "Incidents Control Centre | AutoSecOops";
+    injectCSS();
+  }, []);
 
   // States
   const [alerts, setAlerts] = useState([]);
@@ -744,6 +814,27 @@ const Alerts = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [filter, setFilter] = useState('active');
   const [toasts, setToasts] = useState([]);
+
+  // ==========================================
+  // NEW RESOLVE/TRIAGE MODAL STATES
+  // ==========================================
+  const [resolveModalOpen, setResolveModalOpen] = useState(false);
+  const [alertToResolve, setAlertToResolve] = useState(null);
+  const [triageData, setTriageData] = useState({
+    classification: '',
+    trafficDirection: '',
+    actionsTaken: {
+      firewallBlock: false,
+      networkNotified: false,
+      ipBlacklisted: false
+    },
+    investigation: {
+      ipReputation: false,
+      exposureInvestigated: false,
+      evidenceCollected: false
+    },
+    remarks: ''
+  });
 
   // SSE real-time new alerts
   useEffect(() => {
@@ -810,14 +901,6 @@ const Alerts = () => {
     showToast('ALERT_ACKNOWLEDGED', 'The target threat incident is now flagged as acknowledged.', 'success');
   };
 
-  const handleResolve = async (alertId) => {
-    try {
-      await alertsAPI.resolveAlert(alertId);
-    } catch (e) {}
-    setAlerts(prev => prev.map(a => String(a.id || a._id) === String(alertId) ? { ...a, resolved: true, status: 'resolved' } : a));
-    showToast('ALERT_RESOLVED', 'Incident resolution state committed and archived.', 'success');
-  };
-
   const handleAssign = async (alertId, assigneeId) => {
     if (!assigneeId) return;
     try {
@@ -833,6 +916,53 @@ const Alerts = () => {
     setTimeout(() => {
       setToasts(prev => prev.filter(t => t.id !== id));
     }, 4500);
+  };
+
+  // ==========================================
+  // TRIAGE FORM SUBMISSION HANDLERS
+  // ==========================================
+  const openResolveModal = (alert) => {
+    setAlertToResolve(alert);
+    setTriageData({
+      classification: '',
+      trafficDirection: '',
+      actionsTaken: { firewallBlock: false, networkNotified: false, ipBlacklisted: false },
+      investigation: { ipReputation: false, exposureInvestigated: false, evidenceCollected: false },
+      remarks: ''
+    });
+    setResolveModalOpen(true);
+  };
+
+  const closeResolveModal = () => {
+    setResolveModalOpen(false);
+    setAlertToResolve(null);
+  };
+
+  const handleCheckboxChange = (category, field) => {
+    setTriageData(prev => ({
+      ...prev,
+      [category]: { ...prev[category], [field]: !prev[category][field] }
+    }));
+  };
+
+  const submitResolution = async () => {
+    if (!triageData.classification || !triageData.trafficDirection) {
+      showToast('VALIDATION_ERROR', 'Classification and Traffic Direction must be specified.', 'error');
+      return;
+    }
+
+    const targetId = alertToResolve.id || alertToResolve._id;
+    try {
+      // Pass the triage payload to your API
+      await alertsAPI.resolveAlert(targetId, triageData);
+    } catch (e) {
+      showToast('API_ERROR', 'Failed to archive forensic resolution state.', 'error');
+      return;
+    }
+    
+    setAlerts(prev => prev.map(a => String(a.id || a._id) === String(targetId) ? { ...a, resolved: true, status: 'resolved' } : a));
+    showToast('INCIDENT_CLOSED', 'Forensic data archived and incident resolved.', 'success');
+    closeResolveModal();
   };
 
   // Filters application
@@ -854,8 +984,8 @@ const Alerts = () => {
   };
 
   const toastStyle = (status) => ({
-    background: status === 'success' ? 'rgba(0,60,40,0.95)' : 'rgba(10,20,40,0.95)',
-    border: `1px solid ${status === 'success' ? 'rgba(0,229,160,0.3)' : 'rgba(0,200,255,0.25)'}`,
+    background: status === 'success' ? 'rgba(0,60,40,0.95)' : status === 'error' ? 'rgba(60,0,20,0.95)' : 'rgba(10,20,40,0.95)',
+    border: `1px solid ${status === 'success' ? 'rgba(0,229,160,0.3)' : status === 'error' ? 'rgba(255,59,110,0.4)' : 'rgba(0,200,255,0.25)'}`,
   });
 
   return (
@@ -867,7 +997,11 @@ const Alerts = () => {
       <div className="toast-container">
         {toasts.map(t => (
           <div key={t.id} className="toast" style={toastStyle(t.status)}>
-            <ShieldIcon size={16} style={{ color: t.status === 'success' ? 'var(--green)' : 'var(--cyan)', marginTop: 2, flexShrink: 0 }} />
+            {t.status === 'error' ? (
+              <WarningIcon size={16} style={{ color: 'var(--rose)', marginTop: 2, flexShrink: 0 }} />
+            ) : (
+              <ShieldIcon size={16} style={{ color: 'var(--green)', marginTop: 2, flexShrink: 0 }} />
+            )}
             <div>
               <div className="toast-title">{t.title}</div>
               <div className="toast-msg">{t.description}</div>
@@ -875,6 +1009,109 @@ const Alerts = () => {
           </div>
         ))}
       </div>
+
+      {/* ==========================================
+          INCIDENT RESOLUTION TRIAGE MODAL
+          ========================================== */}
+      {resolveModalOpen && alertToResolve && (
+        <div className="modal-overlay">
+          <div className="modal-content">
+            <div className="modal-header">
+              <div className="modal-title">
+                <DocumentIcon size={18} /> INCIDENT_FORENSIC_TRIAGE
+              </div>
+              <button onClick={closeResolveModal} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}>
+                <CloseIcon size={18} />
+              </button>
+            </div>
+            
+            <div className="modal-body">
+              <div className="form-row">
+                <div className="form-group">
+                  <label className="form-label">Classification *</label>
+                  <select 
+                    className="form-select" 
+                    value={triageData.classification}
+                    onChange={(e) => setTriageData(prev => ({...prev, classification: e.target.value}))}
+                  >
+                    <option value="">-- Select Threat Validity --</option>
+                    <option value="True Positive">True Positive (Legitimate Attack)</option>
+                    <option value="False Positive">False Positive (Benign Traffic)</option>
+                    <option value="True Negative">True Negative (Normal Behavior)</option>
+                  </select>
+                </div>
+                
+                <div className="form-group">
+                  <label className="form-label">Traffic Direction *</label>
+                  <select 
+                    className="form-select"
+                    value={triageData.trafficDirection}
+                    onChange={(e) => setTriageData(prev => ({...prev, trafficDirection: e.target.value}))}
+                  >
+                    <option value="">-- Identify Direction --</option>
+                    <option value="Inbound">Inbound (External -> Internal)</option>
+                    <option value="Outbound">Outbound (Internal -> External)</option>
+                    <option value="Lateral">Lateral (Internal -> Internal)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label className="form-label">Investigation Checklist</label>
+                  <div className="checkbox-group">
+                    <label className="checkbox-label">
+                      <input type="checkbox" className="checkbox-input" checked={triageData.investigation.ipReputation} onChange={() => handleCheckboxChange('investigation', 'ipReputation')} />
+                      Checked IP Reputation / Threat Intel
+                    </label>
+                    <label className="checkbox-label">
+                      <input type="checkbox" className="checkbox-input" checked={triageData.investigation.exposureInvestigated} onChange={() => handleCheckboxChange('investigation', 'exposureInvestigated')} />
+                      Investigated Network Exposure
+                    </label>
+                    <label className="checkbox-label">
+                      <input type="checkbox" className="checkbox-input" checked={triageData.investigation.evidenceCollected} onChange={() => handleCheckboxChange('investigation', 'evidenceCollected')} />
+                      Collected Forensic Evidence
+                    </label>
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Mitigation Actions Taken</label>
+                  <div className="checkbox-group">
+                    <label className="checkbox-label">
+                      <input type="checkbox" className="checkbox-input" checked={triageData.actionsTaken.firewallBlock} onChange={() => handleCheckboxChange('actionsTaken', 'firewallBlock')} />
+                      Firewall Block Executed
+                    </label>
+                    <label className="checkbox-label">
+                      <input type="checkbox" className="checkbox-input" checked={triageData.actionsTaken.ipBlacklisted} onChange={() => handleCheckboxChange('actionsTaken', 'ipBlacklisted')} />
+                      IP Blacklisted Globally
+                    </label>
+                    <label className="checkbox-label">
+                      <input type="checkbox" className="checkbox-input" checked={triageData.actionsTaken.networkNotified} onChange={() => handleCheckboxChange('actionsTaken', 'networkNotified')} />
+                      Network Team Notified
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Closing Analyst Remarks</label>
+                <textarea 
+                  className="form-textarea" 
+                  placeholder="Provide detailed justification for incident closure..."
+                  value={triageData.remarks}
+                  onChange={(e) => setTriageData(prev => ({...prev, remarks: e.target.value}))}
+                />
+              </div>
+            </div>
+
+            <div className="modal-footer">
+              <button onClick={closeResolveModal} className="btn btn-action-ghost" style={{ border: 'none' }}>CANCEL</button>
+              <button onClick={submitResolution} className="btn btn-action">COMMIT_RESOLUTION</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="dash-content">
         
@@ -885,8 +1122,8 @@ const Alerts = () => {
               <ShieldIcon size={22} style={{ color: 'var(--cyan)' }} />
             </div>
             <div>
-              <div className="brand-name">AUTO<span>SEC</span>OPS</div>
-              <div className="brand-sub">SOAR / SIEM SECURITY PLATFORM &nbsp;·&nbsp; ALERTS CONTROL CENTRE</div>
+              <div className="brand-name">INCIDENTS <span>CONTROL</span></div>
+              <div className="brand-sub">AUTOSECOPS SIEM &nbsp;·&nbsp; ALERTS TRIAGE & RESPONSE</div>
             </div>
           </div>
           <div className="header-actions">
@@ -989,7 +1226,7 @@ const Alerts = () => {
 
                     {!alert.resolved && (
                       <button
-                        onClick={() => handleResolve(alert.id || alert._id)}
+                        onClick={() => openResolveModal(alert)}
                         style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '6px' }}
                       >
                         <CloseIcon size={14} />
@@ -1032,10 +1269,10 @@ const Alerts = () => {
                       
                       {!alert.resolved && (
                         <button
-                          onClick={() => handleResolve(alert.id || alert._id)}
+                          onClick={() => openResolveModal(alert)}
                           className="btn btn-action-ghost"
                         >
-                          <CloseIcon size={12} style={{ color: 'inherit' }} />
+                          <DocumentIcon size={12} style={{ color: 'inherit' }} />
                           <span>RESOLVE_INCIDENT</span>
                         </button>
                       )}

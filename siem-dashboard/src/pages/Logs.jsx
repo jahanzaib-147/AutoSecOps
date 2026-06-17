@@ -202,7 +202,10 @@ const ITEMS_PER_PAGE = 20;
 
 // ── Component ─────────────────────────────────────────────────────────────────
 const Logs = () => {
-  useEffect(() => { injectCSS(); }, []);
+  useEffect(() => {
+    document.title = "Log Analyzer Matrix | AutoSecOops";
+    injectCSS();
+  }, []);
 
   const [searchParams] = useSearchParams();
   const initialSearch = searchParams.get('search') || '';
@@ -328,8 +331,8 @@ const Logs = () => {
           <div className="brand">
             <div className="brand-icon"><ShieldIcon size={22} /></div>
             <div>
-              <div className="brand-name">AUTO<span>SEC</span>OPS<span style={{ color: 'rgba(0,200,255,.4)' }}></span></div>
-              <div className="brand-sub">ENTERPRISE BOUNDARY LOGS &nbsp;·&nbsp; MITRE SIGNATURE PARSER MATRIX</div>
+              <div className="brand-name">LOG <span>ANALYZER</span></div>
+              <div className="brand-sub">AUTOSECOPS SIEM &nbsp;·&nbsp; ENTERPRISE INGRESS INGESTION MATRIX</div>
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>

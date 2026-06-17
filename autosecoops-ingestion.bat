@@ -5,8 +5,8 @@ REM  AutoSecOops SIEM - Log Ingestion Agent
 REM  Target: Backend port 3001 (saves to MongoDB)
 REM ============================================================
 
-REM ▼▼▼ Company: Acme Security Corp ▼▼▼
-set API_KEY=ing_wKIqoertwuzi1HmYQAb_ack_YfI2be2o
+REM ▼▼▼ Company: Iqra University ▼▼▼
+set API_KEY=ing_vrRcewWDtbQV1Cmhpfs9Ulgy4FgMx9gs
 
 REM ▼▼▼ Same PC pe ho: localhost | Doosre PC se ho: 172.17.94.121 ▼▼▼
 set API_URL=http://localhost:3001/api/logs

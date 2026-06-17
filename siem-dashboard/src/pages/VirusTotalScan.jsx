@@ -70,7 +70,10 @@ function injectCSS() {
 }
 
 const VirusTotalScan = () => {
-  useEffect(() => { injectCSS(); }, []);
+  useEffect(() => {
+    document.title = "VirusTotal Scanner | AutoSecOops";
+    injectCSS();
+  }, []);
 
   const [ip, setIp] = useState('');
   const [result, setResult] = useState(null);
@@ -131,8 +134,8 @@ const VirusTotalScan = () => {
           <div className="brand">
             <div className="brand-icon">🦠</div>
             <div>
-              <div className="brand-name">AUTO<span>SEC</span>OPS</div>
-              <div className="brand-sub">VIRUSTOTAL THREAT INTELLIGENCE SCANNER</div>
+              <div className="brand-name">VIRUSTOTAL <span>INTELLIGENCE</span></div>
+              <div className="brand-sub">AUTOSECOPS SIEM &nbsp;·&nbsp; FILE & IP REPUTATION SCANNER</div>
             </div>
           </div>
           <div className="live-pill">

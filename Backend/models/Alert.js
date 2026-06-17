@@ -22,6 +22,36 @@ const AlertSchema = new mongoose.Schema(
     resolvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     resolvedAt: { type: Date },
     
+    // Optional free-form detail text added/updated when resolving/closing alerts
+    detail: { type: String },
+    classification: { type: String },
+    trafficDirection: { type: String },
+    actionsTaken: {
+      firewallBlock: { type: Boolean, default: false },
+      networkNotified: { type: Boolean, default: false },
+      ipBlacklisted: { type: Boolean, default: false },
+    },
+    investigation: {
+      ipReputation: { type: Boolean, default: false },
+      exposureInvestigated: { type: Boolean, default: false },
+      evidenceCollected: { type: Boolean, default: false },
+    },
+    remarks: { type: String },
+    triageData: {
+      classification: { type: String },
+      trafficDirection: { type: String },
+      actionsTaken: {
+        firewallBlock: { type: Boolean, default: false },
+        networkNotified: { type: Boolean, default: false },
+        ipBlacklisted: { type: Boolean, default: false },
+      },
+      investigation: {
+        ipReputation: { type: Boolean, default: false },
+        exposureInvestigated: { type: Boolean, default: false },
+        evidenceCollected: { type: Boolean, default: false },
+      },
+      remarks: { type: String },
+    },
     assigneeId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
   },
   { timestamps: true }

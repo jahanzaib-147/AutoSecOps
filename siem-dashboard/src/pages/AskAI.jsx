@@ -596,7 +596,10 @@ function injectCSS() {
 
 const AskAI = () => {
   // Styles Injection
-  useEffect(() => { injectCSS(); }, []);
+  useEffect(() => {
+    document.title = "Ask AI Co-Pilot | AutoSecOops";
+    injectCSS();
+  }, []);
 
   // Screen-size responsive hooks
   const [isLargeScreen, setIsLargeScreen] = useState(true);
@@ -742,8 +745,8 @@ const AskAI = () => {
               <ShieldIcon size={22} style={{ color: 'var(--cyan)' }} />
             </div>
             <div>
-              <div className="brand-name">AUTO<span>SEC</span>OPS</div>
-              <div className="brand-sub">SOAR / SIEM SECURITY PLATFORM &nbsp;·&nbsp; CO-PILOT ASSISTANT</div>
+              <div className="brand-name">ASK AI <span>CO-PILOT</span></div>
+              <div className="brand-sub">AUTOSECOPS SIEM &nbsp;·&nbsp; ARTIFICIAL SOAR ASSISTANT</div>
             </div>
           </div>
           <div className="header-actions">

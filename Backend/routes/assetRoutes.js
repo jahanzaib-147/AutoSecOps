@@ -6,30 +6,39 @@ const Asset = require('../models/Asset');
 function assetRoutes() {
   const router = express.Router();
 
-  // List all assets – permission: asset:read
-  router.get('/', requireAuth, requirePermission('asset:read'), async (req, res, next) => {
+  // List all assets – permission: assets:read
+  router.get('/', requireAuth, requirePermission('assets:read'), async (req, res, next) => {
     try {
-      const assets = await Asset.find().sort({ name: 1 });
+      const assets = await Asset.find({ company_id: req.auth.company_id }).sort({ name: 1 });
       res.json(assets);
     } catch (err) {
       next(err);
     }
   });
 
-  // Create a new asset – permission: asset:create
-  router.post('/', requireAuth, requirePermission('asset:create'), async (req, res, next) => {
+  // Create a new asset – permission: assets:write
+  router.post('/', requireAuth, requirePermission('assets:write'), async (req, res, next) => {
     try {
-      const asset = await Asset.create(req.body);
+      const { company_id, _id, ...cleanBody } = req.body;
+      const asset = await Asset.create({
+        ...cleanBody,
+        company_id: req.auth.company_id
+      });
       res.status(201).json(asset);
     } catch (err) {
       next(err);
     }
   });
 
-  // Update an asset – permission: asset:update
-  router.put('/:id', requireAuth, requirePermission('asset:update'), async (req, res, next) => {
+  // Update an asset – permission: assets:write
+  router.put('/:id', requireAuth, requirePermission('assets:write'), async (req, res, next) => {
     try {
-      const asset = await Asset.findByIdAndUpdate(req.params.id, req.body, { new: true });
+      const { company_id, _id, ...cleanBody } = req.body;
+      const asset = await Asset.findOneAndUpdate(
+        { _id: req.params.id, company_id: req.auth.company_id },
+        { $set: cleanBody },
+        { new: true }
+      );
       if (!asset) return res.status(404).json({ error: true, message: 'Asset not found' });
       res.json(asset);
     } catch (err) {
@@ -37,10 +46,14 @@ function assetRoutes() {
     }
   });
 
-  // Soft‑delete (decommission) an asset – permission: asset:delete
-  router.delete('/:id', requireAuth, requirePermission('asset:delete'), async (req, res, next) => {
+  // Soft‑delete (decommission) an asset – permission: assets:write
+  router.delete('/:id', requireAuth, requirePermission('assets:write'), async (req, res, next) => {
     try {
-      const asset = await Asset.findByIdAndUpdate(req.params.id, { status: 'decommissioned' }, { new: true });
+      const asset = await Asset.findOneAndUpdate(
+        { _id: req.params.id, company_id: req.auth.company_id },
+        { $set: { status: 'decommissioned' } },
+        { new: true }
+      );
       if (!asset) return res.status(404).json({ error: true, message: 'Asset not found' });
       res.json({ message: 'Asset decommissioned', asset });
     } catch (err) {

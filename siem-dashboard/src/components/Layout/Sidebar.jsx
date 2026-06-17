@@ -47,7 +47,9 @@ const NAV_GROUPS = [
     items: [
       { label: 'System health',    path: '/system-health',    icon: 'ti-activity',         permission: null },
       { label: 'Logs',             path: '/logs',             icon: 'ti-file-text',        permission: PERMISSIONS.LOGS_READ },
+      { label: 'Assets',           path: '/assets',           icon: 'ti-server',           permission: PERMISSIONS.ASSETS_READ },
       { label: 'Alerts',           path: '/alerts',           icon: 'ti-alert-triangle',   permission: PERMISSIONS.ALERTS_READ, badge: 3, badgeColor: 'red' },
+      { label: 'Playbooks',        path: '/playbooks',        icon: 'ti-book',             permission: PERMISSIONS.ALERTS_READ },
       { label: 'Reports',          path: '/reports',          icon: 'ti-chart-bar',        permission: PERMISSIONS.REPORTS_READ },
     ],
   },
@@ -170,26 +172,33 @@ const SidebarContent = ({ currentPath, navigate, onNavClick, isCollapsed }) => {
         flexShrink: 0,
       }}>
         <div style={{
-          width: '30px', height: '30px', borderRadius: '5px',
-          background: C.blue,
+          width: '30px', height: '30px', borderRadius: '6px',
+          background: 'linear-gradient(135deg, rgba(0, 200, 255, 0.12), rgba(37, 99, 235, 0.18))',
+          border: '1px solid rgba(0, 200, 255, 0.35)',
+          boxShadow: '0 0 10px rgba(0, 200, 255, 0.1)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          color: '#fff', flexShrink: 0,
+          color: '#00c8ff', flexShrink: 0,
         }}>
-          <i className="ti ti-shield-lock" aria-hidden="true" style={{ fontSize: '15px', fontStyle: 'normal' }} />
+          <i className="ti ti-shield-lock" aria-hidden="true" style={{ fontSize: '16px', fontStyle: 'normal' }} />
         </div>
         {!isCollapsed && (
           <div>
             <div style={{
-              fontSize: '13px', fontWeight: '600',
-              color: C.textPri, lineHeight: 1.2,
+              fontSize: '13px', fontWeight: '800',
+              color: '#ffffff', lineHeight: 1.2,
+              letterSpacing: '0.05em',
+              textTransform: 'uppercase',
             }}>
-              AutoSecOops
+              AUTO<span style={{ color: '#00c8ff' }}>SEC</span>OOPS
             </div>
             <div style={{
-              fontSize: '10px', color: C.textDim,
-              fontFamily: C.mono, lineHeight: 1.3, marginTop: '1px',
+              fontSize: '8px', color: '#7a9ab8',
+              fontFamily: C.mono, lineHeight: 1.3, marginTop: '2px',
+              letterSpacing: '0.08em',
+              textTransform: 'uppercase',
+              fontWeight: '700'
             }}>
-              Security Platform
+              SIEM & SOAR PLATFORM
             </div>
           </div>
         )}

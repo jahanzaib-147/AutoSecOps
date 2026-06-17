@@ -18,6 +18,7 @@ const DEFAULT_ROLE_DEFS = [
       'askai:read', 'askai:write',
       'query:run',
       'ingestion:bat:download',
+      'assets:read', 'assets:write',
     ],
   },
   {
@@ -31,6 +32,7 @@ const DEFAULT_ROLE_DEFS = [
       'reports:read',
       'support:write',
       'askai:read',
+      'assets:read',
     ],
   },
   {
@@ -46,6 +48,7 @@ const DEFAULT_ROLE_DEFS = [
       'support:read', 'support:write',
       'askai:read', 'askai:write',
       'query:run',
+      'assets:read', 'assets:write',
     ],
   },
   {
@@ -65,6 +68,7 @@ const DEFAULT_ROLE_DEFS = [
       'askai:read', 'askai:write',
       'query:run',
       'ingestion:bat:download',
+      'assets:read', 'assets:write',
     ],
   },
 ];

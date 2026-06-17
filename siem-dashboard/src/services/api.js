@@ -33,8 +33,15 @@ export const alertsAPI = {
   getAlerts: ({ page = 1, pageSize = 10, severity = '', status = '' } = {}) =>
     http.get('/alerts', { params: { page, limit: pageSize, severity, status } }),
   acknowledgeAlert: (alertId) => http.post(`/alerts/${alertId}/acknowledge`),
-  resolveAlert: (alertId) => http.post(`/alerts/${alertId}/resolve`),
+  resolveAlert: (alertId, payload) => http.post(`/alerts/${alertId}/resolve`, payload),
   assignAlert: (alertId, assigneeId) => http.post(`/alerts/${alertId}/assign`, { assigneeId }),
+};
+
+export const assetsAPI = {
+  list: () => http.get('/assets'),
+  create: (payload) => http.post('/assets', payload),
+  update: (id, payload) => http.put(`/assets/${id}`, payload),
+  delete: (id) => http.delete(`/assets/${id}`),
 };
 
 export const dashboardsAPI = {
@@ -150,5 +157,5 @@ export default {
   queryAPI,
   userAPI,
   virusTotalAPI,
-
+  assetsAPI,
 };

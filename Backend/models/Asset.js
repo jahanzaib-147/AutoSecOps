@@ -2,7 +2,8 @@ const mongoose = require('mongoose');
 
 const AssetSchema = new mongoose.Schema(
   {
-    name: { type: String, required: true, trim: true, unique: true },
+    company_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', required: true, index: true },
+    name: { type: String, required: true, trim: true },
     ip: {
       type: String,
       required: false,
@@ -16,5 +17,7 @@ const AssetSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+AssetSchema.index({ company_id: 1, name: 1 }, { unique: true });
 
 module.exports = mongoose.model('Asset', AssetSchema);
