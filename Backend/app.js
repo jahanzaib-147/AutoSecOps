@@ -53,7 +53,7 @@ function createApp() {
   app.use(
     rateLimit({
       windowMs: 60 * 1000,
-      limit: 120,
+      limit: 2000,
       standardHeaders: true,
       legacyHeaders: false,
     })
