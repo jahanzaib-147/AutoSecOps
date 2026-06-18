@@ -78,6 +78,7 @@ function createApp() {
   app.use('/api/stream', streamRoutes());
   app.use('/api/virustotal', virusTotalRoutes());
   app.use('/api/assets', assetRoutes());
+  app.use('/api/db-connections', dbConnectionRoutes());
 
   // Compatibility endpoints (existing mock server routes)
   app.use('/api/dashboard', dashboardCompatRoutes());

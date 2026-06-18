@@ -6,6 +6,7 @@ import {
 } from '@chakra-ui/react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { authAPI } from '../services/api';
 import { FiLock, FiMail, FiShield, FiTerminal, FiUser, FiBriefcase } from 'react-icons/fi';
 
 const Register = () => {
@@ -26,9 +27,23 @@ const Register = () => {
     }
     setIsSubmitting(true);
     try {
-      await register({ company: { name: companyName }, user: { name, email, password } });
-      toast({ title: 'Account created', description: 'Welcome to AutoSecOops!', status: 'success', duration: 3000, isClosable: true });
-      navigate('/dashboard');
+      await authAPI.register({ company: { name: companyName }, user: { name, email, password } });
+      
+      // Clear any session cookies automatically set by the backend register endpoint
+      try {
+        await authAPI.logout();
+      } catch (logoutErr) {
+        // Ignore silent logout fail
+      }
+      
+      toast({
+        title: 'Account created successfully',
+        description: 'Please sign in with your credentials.',
+        status: 'success',
+        duration: 4000,
+        isClosable: true,
+      });
+      navigate('/login');
     } catch (err) {
       toast({
         title: 'Registration failed',

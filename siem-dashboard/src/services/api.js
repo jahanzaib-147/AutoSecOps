@@ -35,6 +35,10 @@ export const alertsAPI = {
   acknowledgeAlert: (alertId) => http.post(`/alerts/${alertId}/acknowledge`),
   resolveAlert: (alertId, payload) => http.post(`/alerts/${alertId}/resolve`, payload),
   assignAlert: (alertId, assigneeId) => http.post(`/alerts/${alertId}/assign`, { assigneeId }),
+  blockAlertIp: (alertId) => http.post(`/alerts/${alertId}/block-ip`),
+  unblockAlertIp: (alertId) => http.post(`/alerts/${alertId}/unblock-ip`),
+  blockIpAddress: (ipAddress) => http.post('/alerts/block-ip', { ipAddress }),
+  unblockIpAddress: (ipAddress) => http.post('/alerts/unblock-ip', { ipAddress }),
 };
 
 export const assetsAPI = {

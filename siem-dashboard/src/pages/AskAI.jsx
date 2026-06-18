@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { askAiAPI } from '../services/api';
 
 // ==========================================
 // HIGH-CONTRAST SECURE CUSTOM INLINE SVGS
@@ -119,16 +120,7 @@ const SendIcon = ({ className = "text-cyan-400", size = 16, style = {} }) => (
   </svg>
 );
 
-// Fallback Mock ML Orchestrator API
-const askAiAPI = {
-  runMl: async ({ input }) => {
-    return new Promise((resolve, reject) => {
-      setTimeout(() => {
-        reject(new Error("Local compilation mode bypass."));
-      }, 50);
-    });
-  }
-};
+
 
 // ==========================================
 // CENTRAL THEME STYLES INJECTION
@@ -605,15 +597,28 @@ const AskAI = () => {
   const [isLargeScreen, setIsLargeScreen] = useState(true);
   const [isMediumScreen, setIsMediumScreen] = useState(true);
 
-  // Core Chat State
-  const [messages, setMessages] = useState([
-    {
-      id: 1,
-      type: 'ai',
-      content: "Hello Operator! I'm your AutoSecOops AI virtual security engineer. I can help you orchestrate boundary parameters, interpret syslog flows, troubleshoot network ports, or run SOAR container playbooks. What telemetry should we inspect today?",
-      timestamp: new Date(),
-    },
-  ]);
+  // Core Chat State - initialized from localStorage if available
+  const [messages, setMessages] = useState(() => {
+    try {
+      const saved = localStorage.getItem('autosecops_chat_history');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map(m => ({ ...m, timestamp: new Date(m.timestamp) }));
+        }
+      }
+    } catch (e) {
+      console.error('Failed to load chat history:', e);
+    }
+    return [
+      {
+        id: 1,
+        type: 'ai',
+        content: "Hello Operator! I'm your AutoSecOops AI virtual security engineer. I can help you orchestrate boundary parameters, interpret syslog flows, troubleshoot network ports, or run SOAR container playbooks. What telemetry should we inspect today?",
+        timestamp: new Date(),
+      },
+    ];
+  });
   const [inputMessage, setInputMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef(null);
@@ -623,6 +628,11 @@ const AskAI = () => {
   };
 
   useEffect(() => {
+    try {
+      localStorage.setItem('autosecops_chat_history', JSON.stringify(messages));
+    } catch (e) {
+      console.error('Failed to save chat history:', e);
+    }
     scrollToBottom();
   }, [messages]);
 
@@ -721,14 +731,20 @@ const AskAI = () => {
   };
 
   const clearChat = () => {
-    setMessages([
+    const defaultMsg = [
       {
         id: 1,
         type: 'ai',
         content: "Hello Operator! I'm your AutoSecOops AI virtual security engineer. I can help you orchestrate boundary parameters, interpret syslog flows, troubleshoot network ports, or run SOAR container playbooks. What telemetry should we inspect today?",
         timestamp: new Date(),
       },
-    ]);
+    ];
+    setMessages(defaultMsg);
+    try {
+      localStorage.removeItem('autosecops_chat_history');
+    } catch (e) {
+      console.error('Failed to clear local chat history:', e);
+    }
   };
 
   return (
@@ -819,6 +835,7 @@ const AskAI = () => {
                 </div>
               </div>
             )}
+            <div ref={messagesEndRef} />
           </div>
 
           {/* Input Interactive Area */}

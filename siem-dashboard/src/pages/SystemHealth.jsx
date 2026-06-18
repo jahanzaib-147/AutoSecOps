@@ -83,28 +83,36 @@ const SystemHealth = () => {
   useEffect(() => {
     const interval = setInterval(() => {
       setMetrics(prev => {
-        const nextCpu = Math.max(10, Math.min(100, prev.cpu + (Math.random() * 10 - 5)));
-        const nextRam = Math.max(20, Math.min(100, prev.ram + (Math.random() * 4 - 2)));
-        const nextLat = Math.max(5, Math.min(200, prev.latency + (Math.random() * 8 - 4)));
+        const currentCpu = parseFloat(prev.cpu) || 42;
+        const currentRam = parseFloat(prev.ram) || 68;
+        const currentLat = parseFloat(prev.latency) || 14;
+
+        const nextCpu = Math.max(10, Math.min(100, currentCpu + (Math.random() * 10 - 5)));
+        const nextRam = Math.max(20, Math.min(100, currentRam + (Math.random() * 4 - 2)));
+        const nextLat = Math.max(5, Math.min(200, currentLat + (Math.random() * 8 - 4)));
         
         setHistory(h => ({
           cpu: [...h.cpu.slice(1), nextCpu],
           ram: [...h.ram.slice(1), nextRam]
         }));
         
-        return { cpu: nextCpu.toFixed(1), ram: nextRam.toFixed(1), latency: nextLat.toFixed(0), io: Math.floor(800 + Math.random() * 400) };
+        return { 
+          cpu: nextCpu.toFixed(1), 
+          ram: nextRam.toFixed(1), 
+          latency: nextLat.toFixed(0), 
+          io: Math.floor(800 + Math.random() * 400) 
+        };
       });
     }, 2000);
     return () => clearInterval(interval);
   }, []);
 
   const nodes = [
-    { name: 'Core Router Alpha', ip: '10.0.0.1', status: 'ONLINE', load: '24%' },
-    { name: 'SIEM Database Node', ip: '10.0.0.45', status: 'ONLINE', load: '68%' },
-    { name: 'Threat Intel Gateway', ip: '10.0.1.12', status: 'ONLINE', load: '12%' },
-    { name: 'Backup Archive', ip: '10.0.2.100', status: 'SYNCING', load: '89%' },
-    { name: 'DMZ Web Firewall', ip: '192.168.1.1', status: 'ONLINE', load: '45%' },
-    { name: 'ML Heuristics Engine', ip: '10.0.5.50', status: 'TRAINING', load: '98%' },
+    { name: 'SIEM Controller Server', ip: '127.0.0.1:3001', status: 'ONLINE', load: '18%' },
+    { name: 'MongoDB Database', ip: '127.0.0.1:27017', status: 'ONLINE', load: '32%' },
+    { name: 'SecOps Web Console', ip: '127.0.0.1:3000', status: 'ONLINE', load: 'Active' },
+    { name: 'Target Host Firewall', ip: 'Local Machine', status: 'ONLINE', load: 'Nominal' },
+    { name: 'VirusTotal Intel Gateway', ip: 'v3.virustotal.com', status: 'ONLINE', load: 'Active' },
   ];
 
   return (

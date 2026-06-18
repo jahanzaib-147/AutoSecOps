@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { auditAPI } from '../services/api';
+import { auditAPI, alertsAPI } from '../services/api';
 
 // ==========================================
 // HIGH-CONTRAST SECURE CUSTOM INLINE SVGS
@@ -50,13 +50,60 @@ const AuditTrail = () => {
   const [search, setSearch] = useState('');
   const [logs, setLogs] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [blockedMap, setBlockedMap] = useState({});
+  const [isTogglingMap, setIsTogglingMap] = useState({});
 
-  useEffect(() => {
+  const loadAuditLogs = () => {
+    setIsLoading(true);
     auditAPI.list()
-      .then(res => setLogs(Array.isArray(res.data) ? res.data : []))
+      .then(res => {
+        const logList = Array.isArray(res.data) ? res.data : [];
+        setLogs(logList);
+        
+        // Dynamically compute the current blocked status of each IP based on log history
+        const initialBlocked = {};
+        [...logList].reverse().forEach(log => {
+          const ip = log.details?.ipAddress || log.ipAddress;
+          if (ip) {
+            if (log.action === 'IP_BLOCKED') {
+              initialBlocked[ip] = true;
+            } else if (log.action === 'IP_UNBLOCKED') {
+              initialBlocked[ip] = false;
+            }
+          }
+        });
+        setBlockedMap(initialBlocked);
+      })
       .catch(() => setLogs([]))
       .finally(() => setIsLoading(false));
+  };
+
+  useEffect(() => {
+    loadAuditLogs();
   }, []);
+
+  const handleToggleIPBlock = async (ip, isCurrentlyBlocked) => {
+    if (!ip) return;
+    setIsTogglingMap(prev => ({ ...prev, [ip]: true }));
+    try {
+      if (isCurrentlyBlocked) {
+        await alertsAPI.unblockIpAddress(ip);
+        setBlockedMap(prev => ({ ...prev, [ip]: false }));
+      } else {
+        await alertsAPI.blockIpAddress(ip);
+        setBlockedMap(prev => ({ ...prev, [ip]: true }));
+      }
+      
+      // Reload logs so the new action appears in the table list instantly!
+      auditAPI.list()
+        .then(res => setLogs(Array.isArray(res.data) ? res.data : []))
+        .catch(() => {});
+    } catch (e) {
+      console.error('Failed to toggle IP containment status:', e);
+    } finally {
+      setIsTogglingMap(prev => ({ ...prev, [ip]: false }));
+    }
+  };
 
   const filteredLogs = logs.filter(log =>
     (log.user_id?.name || '').toLowerCase().includes(search.toLowerCase()) ||
@@ -108,11 +155,12 @@ const AuditTrail = () => {
                   <th className="th">Action Triggered</th>
                   <th className="th">Target Resource</th>
                   <th className="th">Origin IP</th>
+                  <th className="th" style={{ textAlign: 'right' }}>SOAR Active Containment</th>
                 </tr>
               </thead>
               <tbody>
                 {isLoading ? (
-                  <tr><td colSpan={5} className="td" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-secondary)' }}>Loading audit logs...</td></tr>
+                  <tr><td colSpan={6} className="td" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-secondary)' }}>Loading audit logs...</td></tr>
                 ) : filteredLogs.length > 0 ? filteredLogs.map(log => (
                   <tr key={log._id} style={{ borderBottom: '1px solid var(--border)', transition: 'background-color 0.2s' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.02)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
                     <td className="td" style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', fontSize: '11px' }}>
@@ -126,10 +174,59 @@ const AuditTrail = () => {
                       <span className="action-badge" style={getBadgeStyle(log.action)}>{log.action}</span>
                     </td>
                     <td className="td" style={{ fontWeight: '500' }}>{log.resource}</td>
-                    <td className="td" style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-dim)' }}>{log.ipAddress || '127.0.0.1'}</td>
+                    <td className="td" style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-dim)', fontSize: '12px' }}>
+                      {log.details?.ipAddress || log.ipAddress || '127.0.0.1'}
+                    </td>
+                    <td className="td" style={{ textAlign: 'right' }}>
+                      {(() => {
+                        const ip = log.details?.ipAddress || log.ipAddress;
+                        // Avoid local loopbacks/system logs
+                        if (!ip || ip === '127.0.0.1') {
+                          return <span style={{ color: 'var(--text-dim)', fontSize: '11px', fontFamily: 'var(--font-mono)' }}>N/A</span>;
+                        }
+                        const isBlocked = !!blockedMap[ip];
+                        const isToggling = !!isTogglingMap[ip];
+                        return (
+                          <button
+                            onClick={() => handleToggleIPBlock(ip, isBlocked)}
+                            disabled={isToggling}
+                            style={{
+                              fontFamily: 'var(--font-mono)',
+                              fontSize: '10px',
+                              fontWeight: '700',
+                              padding: '6px 12px',
+                              borderRadius: '6px',
+                              cursor: isToggling ? 'not-allowed' : 'pointer',
+                              border: '1px solid',
+                              transition: 'all 0.2s ease',
+                              outline: 'none',
+                              color: isBlocked ? 'var(--rose)' : 'var(--cyan)',
+                              borderColor: isBlocked ? 'rgba(255, 59, 110, 0.4)' : 'rgba(0, 200, 255, 0.4)',
+                              background: isBlocked ? 'rgba(255, 59, 110, 0.1)' : 'rgba(0, 200, 255, 0.1)',
+                            }}
+                            onMouseEnter={(e) => {
+                              if (!isToggling) {
+                                e.currentTarget.style.background = isBlocked ? 'var(--rose)' : 'var(--cyan)';
+                                e.currentTarget.style.color = '#000';
+                                e.currentTarget.style.boxShadow = isBlocked ? '0 0 8px rgba(255, 59, 110, 0.4)' : '0 0 8px rgba(0, 200, 255, 0.4)';
+                              }
+                            }}
+                            onMouseLeave={(e) => {
+                              if (!isToggling) {
+                                e.currentTarget.style.color = isBlocked ? 'var(--rose)' : 'var(--cyan)';
+                                e.currentTarget.style.background = isBlocked ? 'rgba(255, 59, 110, 0.1)' : 'rgba(0, 200, 255, 0.1)';
+                                e.currentTarget.style.boxShadow = 'none';
+                              }
+                            }}
+                          >
+                            {isToggling ? 'PROVISIONING...' : isBlocked ? 'UNBLOCK IP' : 'BLOCK IP'}
+                          </button>
+                        );
+                      })()}
+                    </td>
                   </tr>
                 )) : (
-                  <tr><td colSpan={5} className="td" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-secondary)' }}>No audit records found.</td></tr>
+                  <tr><td colSpan={6} className="td" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-secondary)' }}>No audit records found.</td></tr>
                 )}
               </tbody>
             </table>

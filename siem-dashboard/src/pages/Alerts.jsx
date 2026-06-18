@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { alertsAPI, userAPI, createSSEStream } from '../services/api';
+import { alertsAPI, userAPI, virusTotalAPI, createSSEStream } from '../services/api';
 
 // ==========================================
 // HIGH-CONTRAST SECURE CUSTOM INLINE SVGS
@@ -790,6 +790,143 @@ const CSS = `
 }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 @media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
+
+/* SOAR RESPONSE ACTION CENTER STYLES */
+.soar-card {
+  background: linear-gradient(135deg, rgba(3, 10, 30, 0.75) 0%, rgba(5, 20, 50, 0.5) 100%);
+  border: 1px solid rgba(0, 200, 255, 0.25);
+  border-radius: 10px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 15px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+}
+.soar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px dashed rgba(0, 200, 255, 0.2);
+  padding-bottom: 8px;
+}
+.soar-title {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cyan);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  letter-spacing: 0.05em;
+}
+.soar-badge {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: bold;
+  background: rgba(0, 200, 255, 0.15);
+  color: var(--cyan);
+  border: 1px solid rgba(0, 200, 255, 0.3);
+}
+.soar-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.soar-ip-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.soar-ip-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-dim);
+}
+.soar-ip-value {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: bold;
+  color: #fff;
+  letter-spacing: 0.05em;
+}
+.soar-actions {
+  display: flex;
+  gap: 10px;
+}
+.btn-soar {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+  outline: none;
+}
+.btn-soar-intel {
+  background: rgba(0, 200, 255, 0.15);
+  border: 1px solid var(--cyan);
+  color: var(--cyan);
+}
+.btn-soar-intel:hover:not(:disabled) {
+  background: var(--cyan);
+  color: var(--bg0);
+  box-shadow: 0 0 12px rgba(0, 200, 255, 0.4);
+}
+.btn-soar-block {
+  background: rgba(255, 59, 110, 0.15);
+  border: 1px solid var(--rose);
+  color: var(--rose);
+}
+.btn-soar-block:hover:not(:disabled) {
+  background: var(--rose);
+  color: #fff;
+  box-shadow: 0 0 12px rgba(255, 59, 110, 0.5);
+}
+.btn-soar-blocked {
+  background: rgba(0, 229, 160, 0.25) !important;
+  border: 1px solid var(--green) !important;
+  color: var(--green) !important;
+  cursor: not-allowed !important;
+}
+.soar-gauge {
+  background: rgba(3, 6, 15, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.soar-gauge-result {
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.soar-gauge-safe {
+  color: var(--green);
+}
+.soar-gauge-malicious {
+  color: var(--rose);
+  animation: pulseThreat 1.5s infinite;
+}
+@keyframes pulseThreat {
+  0% { text-shadow: 0 0 4px rgba(255,59,110,0.2); }
+  50% { text-shadow: 0 0 10px rgba(255,59,110,0.8); }
+  100% { text-shadow: 0 0 4px rgba(255,59,110,0.2); }
+}
 `;
 
 function injectCSS() {
@@ -836,6 +973,11 @@ const Alerts = () => {
     remarks: ''
   });
 
+  const [threatReport, setThreatReport] = useState(null);
+  const [isCheckingIntel, setIsCheckingIntel] = useState(false);
+  const [isBlockingIp, setIsBlockingIp] = useState(false);
+  const [ipBlocked, setIpBlocked] = useState(false);
+
   // SSE real-time new alerts
   useEffect(() => {
     const es = createSSEStream(
@@ -844,6 +986,7 @@ const Alerts = () => {
         setAlerts(prev => {
           // avoid duplicates
           if (prev.some(a => String(a._id) === String(alert._id))) return prev;
+          showToast('CRITICAL THREAT INTRUSION', `New alert: ${alert.title} (Source: ${alert.source?.ip || 'N/A'})`, 'error');
           return [alert, ...prev];
         });
       }
@@ -923,12 +1066,26 @@ const Alerts = () => {
   // ==========================================
   const openResolveModal = (alert) => {
     setAlertToResolve(alert);
+    
+    // Check if firewallBlock was already executed
+    const wasBlocked = !!(alert.actionsTaken?.firewallBlock || alert.triageData?.actionsTaken?.firewallBlock);
+    setIpBlocked(wasBlocked);
+    setThreatReport(null); // Clear previous reports
+    
     setTriageData({
-      classification: '',
-      trafficDirection: '',
-      actionsTaken: { firewallBlock: false, networkNotified: false, ipBlacklisted: false },
-      investigation: { ipReputation: false, exposureInvestigated: false, evidenceCollected: false },
-      remarks: ''
+      classification: alert.classification || alert.triageData?.classification || '',
+      trafficDirection: alert.trafficDirection || alert.triageData?.trafficDirection || '',
+      actionsTaken: {
+        firewallBlock: !!(alert.actionsTaken?.firewallBlock || alert.triageData?.actionsTaken?.firewallBlock),
+        networkNotified: !!(alert.actionsTaken?.networkNotified || alert.triageData?.actionsTaken?.networkNotified),
+        ipBlacklisted: !!(alert.actionsTaken?.ipBlacklisted || alert.triageData?.actionsTaken?.ipBlacklisted),
+      },
+      investigation: {
+        ipReputation: !!(alert.investigation?.ipReputation || alert.triageData?.investigation?.ipReputation),
+        exposureInvestigated: !!(alert.investigation?.exposureInvestigated || alert.triageData?.investigation?.exposureInvestigated),
+        evidenceCollected: !!(alert.investigation?.evidenceCollected || alert.triageData?.investigation?.evidenceCollected),
+      },
+      remarks: alert.remarks || alert.triageData?.remarks || ''
     });
     setResolveModalOpen(true);
   };
@@ -936,6 +1093,7 @@ const Alerts = () => {
   const closeResolveModal = () => {
     setResolveModalOpen(false);
     setAlertToResolve(null);
+    setThreatReport(null);
   };
 
   const handleCheckboxChange = (category, field) => {
@@ -943,6 +1101,60 @@ const Alerts = () => {
       ...prev,
       [category]: { ...prev[category], [field]: !prev[category][field] }
     }));
+  };
+
+  const handleVerifyThreatIntel = async (ip) => {
+    if (!ip) return;
+    setIsCheckingIntel(true);
+    try {
+      const res = await virusTotalAPI.scanIp(ip);
+      setThreatReport(res.data);
+      // Auto-toggle threat intel checked flag
+      setTriageData(prev => ({
+        ...prev,
+        investigation: { ...prev.investigation, ipReputation: true }
+      }));
+      showToast('INTEL_VERIFIED', `VirusTotal lookup completed successfully for ${ip}.`, 'success');
+    } catch (e) {
+      showToast('INTEL_ERROR', 'Failed to retrieve threat intelligence report.', 'error');
+    } finally {
+      setIsCheckingIntel(false);
+    }
+  };
+
+  const handleBlockIPAddress = async (alertId, ip) => {
+    if (!alertId || !ip) return;
+    setIsBlockingIp(true);
+    try {
+      const res = await alertsAPI.blockAlertIp(alertId);
+      setIpBlocked(true);
+      
+      const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
+      const soarNote = `[SOAR Block] Active host firewall rule created to block IP ${ip} at ${timestamp} UTC.`;
+      
+      // Update triageData in state immediately
+      setTriageData(prev => ({
+        ...prev,
+        actionsTaken: { ...prev.actionsTaken, firewallBlock: true, ipBlacklisted: true },
+        investigation: { ...prev.investigation, ipReputation: true },
+        remarks: prev.remarks ? `${prev.remarks}\n${soarNote}` : soarNote
+      }));
+
+      // Update in alerts list
+      setAlerts(prev => prev.map(a => String(a.id || a._id) === String(alertId) ? {
+        ...a,
+        actionsTaken: { ...a.actionsTaken, firewallBlock: true, ipBlacklisted: true },
+        investigation: { ...a.investigation, ipReputation: true },
+        remarks: a.remarks ? `${a.remarks}\n${soarNote}` : soarNote
+      } : a));
+
+      showToast('IP_CONTAINED', res.data?.message || `Successfully blocked IP address ${ip} via OS firewall rule.`, 'success');
+    } catch (e) {
+      const errMsg = e.response?.data?.error || 'Failed to dispatch firewall containment rule.';
+      showToast('BLOCK_FAILED', errMsg, 'error');
+    } finally {
+      setIsBlockingIp(false);
+    }
   };
 
   const submitResolution = async () => {
@@ -953,7 +1165,6 @@ const Alerts = () => {
 
     const targetId = alertToResolve.id || alertToResolve._id;
     try {
-      // Pass the triage payload to your API
       await alertsAPI.resolveAlert(targetId, triageData);
     } catch (e) {
       showToast('API_ERROR', 'Failed to archive forensic resolution state.', 'error');
@@ -1026,6 +1237,67 @@ const Alerts = () => {
             </div>
             
             <div className="modal-body">
+              {/* SOAR RESPONSE ACTION CENTER */}
+              {(() => {
+                const targetIp = alertToResolve.source?.ip || (typeof alertToResolve.source === 'string' ? alertToResolve.source : null);
+                if (!targetIp) return null;
+                return (
+                  <div className="soar-card">
+                    <div className="soar-header">
+                      <div className="soar-title">
+                        <ShieldIcon size={16} /> SOAR THREAT RESPONSE CENTRE
+                      </div>
+                      <span className="soar-badge">ACTIVE MITIGATION MODE</span>
+                    </div>
+                    <div className="soar-content">
+                      <div className="soar-ip-info">
+                        <span className="soar-ip-label">TARGET IP ADDRESS</span>
+                        <span className="soar-ip-value">{targetIp}</span>
+                      </div>
+                      <div className="soar-actions">
+                        <button 
+                          className="btn-soar btn-soar-intel"
+                          onClick={() => handleVerifyThreatIntel(targetIp)}
+                          disabled={isCheckingIntel}
+                        >
+                          {isCheckingIntel ? 'SCANNING...' : 'VERIFY VIA VIRUSTOTAL'}
+                        </button>
+                        <button 
+                          className={`btn-soar btn-soar-block ${ipBlocked ? 'btn-soar-blocked' : ''}`}
+                          onClick={() => handleBlockIPAddress(alertToResolve.id || alertToResolve._id, targetIp)}
+                          disabled={isBlockingIp || ipBlocked}
+                        >
+                          {isBlockingIp ? 'BLOCKING...' : ipBlocked ? 'IP BLOCKED' : 'BLOCK OFFENDING IP'}
+                        </button>
+                      </div>
+                    </div>
+                    
+                    {threatReport && (
+                      <div className="soar-gauge">
+                        <span>VirusTotal Detection Score:</span>
+                        {(() => {
+                          const malicious = threatReport.data?.attributes?.last_analysis_stats?.malicious || 0;
+                          const total = (threatReport.data?.attributes?.last_analysis_stats?.harmless || 0) + 
+                                        (threatReport.data?.attributes?.last_analysis_stats?.suspicious || 0) + 
+                                        malicious + 
+                                        (threatReport.data?.attributes?.last_analysis_stats?.undetected || 0) || 90;
+                          const isSafe = malicious === 0;
+                          return (
+                            <span className={`soar-gauge-result ${isSafe ? 'soar-gauge-safe' : 'soar-gauge-malicious'}`}>
+                              {isSafe ? (
+                                <>0 / {total} Engines Flagged (Clean IP Address)</>
+                              ) : (
+                                <>{malicious} / {total} Engines Flagged (Known Malicious IP!)</>
+                              )}
+                            </span>
+                          );
+                        })()}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
               <div className="form-row">
                 <div className="form-group">
                   <label className="form-label">Classification *</label>

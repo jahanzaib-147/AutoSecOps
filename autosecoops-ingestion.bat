@@ -8,8 +8,8 @@ REM ============================================================
 REM ▼▼▼ Company: Iqra University ▼▼▼
 set API_KEY=ing_vrRcewWDtbQV1Cmhpfs9Ulgy4FgMx9gs
 
-REM ▼▼▼ Same PC pe ho: localhost | Doosre PC se ho: 172.17.94.121 ▼▼▼
-set API_URL=http://localhost:3001/api/logs
+REM ▼▼▼ Same PC pe ho: localhost | Doosre PC se ho: 192.168.100.226 ▼▼▼
+set API_URL=http://192.168.100.226:3001/api/logs
 
 set PS_SCRIPT=%TEMP%\siem_ingest_%RANDOM%.ps1
 

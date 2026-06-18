@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { dashboardAPI, logsAPI, createSSEStream } from '../services/api';
+import { dashboardAPI, logsAPI, alertsAPI, createSSEStream } from '../services/api';
 
 const ShieldIcon = ({ size = 20, style = {} }) => (
   <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={style}>
@@ -966,70 +966,146 @@ const Dashboard = () => {
   ]);
 
   const [nodes, setNodes] = useState([
-    { id: 'firewall_01', nx: 0.12, ny: 0.5, label: 'Perimeter FW', status: 'nominal' },
-    { id: 'core_switch', nx: 0.36, ny: 0.5, label: 'Core Switch', status: 'nominal' },
-    { id: 'web_server', nx: 0.62, ny: 0.22, label: 'Web Srv (DMZ)', status: 'alert' },
-    { id: 'db_server', nx: 0.62, ny: 0.78, label: 'Internal DB', status: 'nominal' },
-    { id: 'analyst_ws', nx: 0.87, ny: 0.5, label: 'SecOps-Console', status: 'active' },
+    { id: 'threat_source', nx: 0.12, ny: 0.5, label: 'Threat Source', status: 'nominal' },
+    { id: 'siem_server', nx: 0.36, ny: 0.5, label: 'SIEM Server', status: 'nominal' },
+    { id: 'target_host', nx: 0.62, ny: 0.22, label: 'Local Host', status: 'nominal' },
+    { id: 'mongodb', nx: 0.62, ny: 0.78, label: 'MongoDB Database', status: 'nominal' },
+    { id: 'secops_dashboard', nx: 0.87, ny: 0.5, label: 'SecOps-Console', status: 'active' },
   ]);
 
   const threatLines = [
-    { from: 'firewall_01', to: 'core_switch', critical: false },
-    { from: 'core_switch', to: 'web_server', critical: true },
-    { from: 'core_switch', to: 'db_server', critical: false },
-    { from: 'db_server', to: 'analyst_ws', critical: false },
+    { from: 'threat_source', to: 'siem_server' },
+    { from: 'siem_server', to: 'target_host' },
+    { from: 'siem_server', to: 'mongodb' },
+    { from: 'secops_dashboard', to: 'siem_server' },
   ];
 
   // ── Real data fetch – Dashboard KPIs + Charts ──────────────────────
+  const updateTopologyNodes = (activeAlerts) => {
+    const alertsList = Array.isArray(activeAlerts) ? activeAlerts : [];
+    const hasActiveAlerts = alertsList.length > 0;
+    
+    // Check if any active alerts are firewall-blocked or isolated
+    const blockedAlerts = alertsList.filter(a => a.actionsTaken?.firewallBlock || a.triageData?.actionsTaken?.firewallBlock);
+    const hasBlocked = blockedAlerts.length > 0;
+    
+    // Check if any active alerts are Database related
+    const hasDbAlert = alertsList.some(a => 
+      a.title?.toLowerCase().includes('database') || 
+      a.title?.toLowerCase().includes('sql') ||
+      a.description?.toLowerCase().includes('database') ||
+      a.description?.toLowerCase().includes('sql')
+    );
+
+    setNodes(p => p.map(node => {
+      if (node.id === 'threat_source') {
+        // Threat source shows alert (red) if threat exists, isolated (orange) if blocked
+        if (hasBlocked) return { ...node, status: 'isolated' };
+        if (hasActiveAlerts) return { ...node, status: 'alert' };
+        return { ...node, status: 'nominal' };
+      }
+      if (node.id === 'target_host') {
+        // Local Host shows active (purple) if firewall blocking is in place
+        return { ...node, status: hasBlocked ? 'active' : 'nominal' };
+      }
+      if (node.id === 'mongodb') {
+        // MongoDB shows alert if database threat/scan issues occur
+        return { ...node, status: hasDbAlert ? 'alert' : 'nominal' };
+      }
+      return node;
+    }));
+  };
+
+  const fetchAll = async () => {
+    try {
+      const [summaryRes, sourcesRes, timelineRes, severityRes, alertsRes] = await Promise.allSettled([
+        dashboardAPI.getSummary(),
+        dashboardAPI.getTopSources(5),
+        logsAPI.getTimeline('24h'),
+        logsAPI.getSeverity('24h'),
+        alertsAPI.getAlerts({ status: 'active', page: 1, pageSize: 50 })
+      ]);
+
+      if (summaryRes.status === 'fulfilled') {
+        const s = summaryRes.value?.data;
+        if (s?.logVolume != null)     setLiveVolume(Number(s.logVolume));
+        if (s?.systemHealth != null)  setSysHealth(s.systemHealth);
+        if (s?.uniqueSources != null) setUniqueIPs(Number(s.uniqueSources));
+        if (s?.activeAlerts != null)  setActiveAlarms(Number(s.activeAlerts));
+      }
+      if (sourcesRes.status === 'fulfilled') {
+        const src = sourcesRes.value?.data;
+        setTopSources(Array.isArray(src) ? src : []);
+      }
+      if (timelineRes.status === 'fulfilled') {
+        const pts = timelineRes.value?.data?.data;
+        if (Array.isArray(pts) && pts.length > 0) setTimeline(pts);
+      }
+      if (severityRes.status === 'fulfilled') {
+        const sv = severityRes.value?.data?.data;
+        if (sv) setSeverity(sv);
+      }
+      if (alertsRes.status === 'fulfilled') {
+        const alertsList = alertsRes.value?.data?.data || [];
+        updateTopologyNodes(alertsList);
+      }
+    } catch (_) {}
+  };
+
   useEffect(() => {
-    let cancelled = false;
-
-    const fetchAll = async () => {
-      try {
-        const [summaryRes, sourcesRes, timelineRes, severityRes] = await Promise.allSettled([
-          dashboardAPI.getSummary(),
-          dashboardAPI.getTopSources(5),
-          logsAPI.getTimeline('24h'),
-          logsAPI.getSeverity('24h'),
-        ]);
-
-        if (cancelled) return;
-
-        if (summaryRes.status === 'fulfilled') {
-          const s = summaryRes.value?.data;
-          if (s?.logVolume != null)     setLiveVolume(Number(s.logVolume));
-          if (s?.systemHealth != null)  setSysHealth(s.systemHealth);
-          if (s?.uniqueSources != null) setUniqueIPs(Number(s.uniqueSources));
-          if (s?.activeAlerts != null)  setActiveAlarms(Number(s.activeAlerts));
-        }
-        if (sourcesRes.status === 'fulfilled') {
-          const src = sourcesRes.value?.data;
-          setTopSources(Array.isArray(src) ? src : []);
-        }
-        if (timelineRes.status === 'fulfilled') {
-          const pts = timelineRes.value?.data?.data;
-          if (Array.isArray(pts) && pts.length > 0) setTimeline(pts);
-        }
-        if (severityRes.status === 'fulfilled') {
-          const sv = severityRes.value?.data?.data;
-          if (sv) setSeverity(sv);
-        }
-      } catch (_) {}
-    };
-
     fetchAll();
     const t = setInterval(fetchAll, 30000);
-    return () => { cancelled = true; clearInterval(t); };
+    return () => clearInterval(t);
   }, []);
 
   // SSE: update KPIs instantly on new log/alert
   useEffect(() => {
     const es = createSSEStream(
-      () => {
+      (log) => {
         setLiveVolume(v => v + 1);
+        fetchAll();
+
+        // Spawn real-time nominal packet
+        const isDb = log?.message?.toLowerCase().includes('sql') || 
+                     log?.message?.toLowerCase().includes('db') || 
+                     log?.message?.toLowerCase().includes('database') ||
+                     log?.source?.hostname?.toLowerCase().includes('db') ||
+                     log?.destination?.toLowerCase().includes('db');
+        const path = isDb 
+          ? ['threat_source', 'siem_server', 'mongodb']
+          : ['threat_source', 'siem_server', 'target_host'];
+          
+        activePacketsRef.current.push({
+          id: Math.random().toString(36).substring(2, 9),
+          path,
+          currentSegment: 0,
+          progress: 0,
+          speed: 0.015,
+          type: 'nominal',
+        });
       },
-      () => {
+      (alert) => {
         setActiveAlarms(v => v + 1);
+        showToast('CRITICAL THREAT INTRUSION', `New alert: ${alert.title} (Source: ${alert.source?.ip || 'N/A'})`, 'error');
+        fetchAll();
+
+        // Spawn real-time alert packet
+        const isDb = alert?.title?.toLowerCase().includes('sql') || 
+                     alert?.title?.toLowerCase().includes('db') || 
+                     alert?.title?.toLowerCase().includes('database') ||
+                     alert?.description?.toLowerCase().includes('database');
+        const path = isDb 
+          ? ['threat_source', 'siem_server', 'mongodb']
+          : ['threat_source', 'siem_server', 'target_host'];
+          
+        activePacketsRef.current.push({
+          id: Math.random().toString(36).substring(2, 9),
+          path,
+          currentSegment: 0,
+          progress: 0,
+          speed: 0.025,
+          type: 'alert',
+        });
       }
     );
     return () => es.close();
@@ -1050,11 +1126,23 @@ const Dashboard = () => {
   const executePlaybook = (name) => {
     showToast('PLAYBOOK_LAUNCHED', `Initiated: ${name}`, 'info');
     appendLog('SOAR_ENGINE', `Auto-triggered playbook: ${name}`, 'violet');
+
+    // Spawn command packet from SecOps console
+    const targetNode = 'target_host';
+    activePacketsRef.current.push({
+      id: Math.random().toString(36).substring(2, 9),
+      path: ['secops_dashboard', 'siem_server', targetNode],
+      currentSegment: 0,
+      progress: 0,
+      speed: 0.02,
+      type: 'active',
+    });
+
     setTimeout(() => appendLog('ORCHESTRATOR', 'Searching boundary logs for compromised credentials...', 'cyan'), 800);
     setTimeout(() => {
       appendLog('API_CONTAIN', 'Deploying cloud firewall boundary rule updates...', 'cyan');
       if (name === 'AUT0_IPS_CONTAIN_DMZ') {
-        setNodes(p => p.map(n => n.id === 'web_server' ? { ...n, status: 'isolated' } : n));
+        setNodes(p => p.map(n => n.id === 'target_host' ? { ...n, status: 'active' } : n));
         setActiveAlarms(p => Math.max(0, p - 1));
         setSysHealth(99.8);
       }
@@ -1068,6 +1156,22 @@ const Dashboard = () => {
   const runReSync = () => {
     setIsSyncing(true);
     appendLog('COMPLIANCE', 'Re-sync triggered. Verifying security baselines...', 'green');
+
+    // Spawn multiple packets radiating outward to verify baseline status
+    const targets = ['target_host', 'mongodb'];
+    targets.forEach((target, i) => {
+      setTimeout(() => {
+        activePacketsRef.current.push({
+          id: Math.random().toString(36).substring(2, 9),
+          path: ['secops_dashboard', 'siem_server', target],
+          currentSegment: 0,
+          progress: 0,
+          speed: 0.02,
+          type: 'nominal',
+        });
+      }, i * 200);
+    });
+
     setTimeout(() => {
       setIsSyncing(false);
       showToast('SYS_SYNC_COMPLETE', 'Threat signatures and firewall tables updated.', 'success');
@@ -1081,6 +1185,8 @@ const Dashboard = () => {
 
   // Canvas
   const canvasRef = useRef(null);
+  const activePacketsRef = useRef([]);
+  const nodePulsesRef = useRef({});
   const nodesRef = useRef(nodes);
   useEffect(() => { nodesRef.current = nodes; }, [nodes]);
 
@@ -1136,14 +1242,17 @@ const Dashboard = () => {
 
       const currentNodes = nodesRef.current;
 
-      // Lines
+      // Lines (Dynamic path glowing)
       threatLines.forEach(line => {
         const fn = currentNodes.find(n => n.id === line.from);
         const tn = currentNodes.find(n => n.id === line.to);
         if (!fn || !tn) return;
         const x1 = fn.nx * W, y1 = fn.ny * H;
         const x2 = tn.nx * W, y2 = tn.ny * H;
-        const isCrit = line.critical && fn.status !== 'isolated' && tn.status !== 'isolated';
+
+        // Path glows red dynamically if either node has status === 'alert' and neither is isolated
+        const isCrit = (fn.status === 'alert' && tn.status !== 'isolated') || 
+                       (tn.status === 'alert' && fn.status !== 'isolated');
 
         const lineGrad = ctx.createLinearGradient(x1, y1, x2, y2);
         if (isCrit) {
@@ -1161,19 +1270,86 @@ const Dashboard = () => {
         ctx.strokeStyle = lineGrad;
         ctx.lineWidth = isCrit ? 2 : 1.5;
         ctx.stroke();
+      });
 
-        // Packet
-        const prog = (Date.now() * 0.0011) % 1;
-        const px = x1 + (x2 - x1) * prog;
-        const py = y1 + (y2 - y1) * prog;
+      // Ambient traffic generation (about once every 3-4 seconds)
+      if (Math.random() < 0.004) {
+        const targets = ['target_host', 'mongodb'];
+        const randomTarget = targets[Math.floor(Math.random() * targets.length)];
+        activePacketsRef.current.push({
+          id: Math.random().toString(36).substring(2, 9),
+          path: ['threat_source', 'siem_server', randomTarget],
+          currentSegment: 0,
+          progress: 0,
+          speed: 0.015,
+          type: 'nominal',
+        });
+      }
+
+      // Ambient database query traffic from console
+      if (Math.random() < 0.003) {
+        activePacketsRef.current.push({
+          id: Math.random().toString(36).substring(2, 9),
+          path: ['secops_dashboard', 'siem_server', 'mongodb'],
+          currentSegment: 0,
+          progress: 0,
+          speed: 0.012,
+          type: 'nominal',
+        });
+      }
+
+      // Update and draw active packets
+      for (let i = activePacketsRef.current.length - 1; i >= 0; i--) {
+        const packet = activePacketsRef.current[i];
+        packet.progress += packet.speed;
+        
+        if (packet.progress >= 1) {
+          packet.progress = 0;
+          packet.currentSegment += 1;
+        }
+
+        // Check if packet completed all segments
+        if (packet.currentSegment >= packet.path.length - 1) {
+          const destNodeId = packet.path[packet.path.length - 1];
+          // Trigger a node pulse
+          nodePulsesRef.current[destNodeId] = {
+            startTime: Date.now(),
+            duration: 650,
+            type: packet.type
+          };
+          activePacketsRef.current.splice(i, 1);
+          continue;
+        }
+
+        const fromNodeId = packet.path[packet.currentSegment];
+        const toNodeId = packet.path[packet.currentSegment + 1];
+        
+        const fn = currentNodes.find(n => n.id === fromNodeId);
+        const tn = currentNodes.find(n => n.id === toNodeId);
+        if (!fn || !tn) {
+          activePacketsRef.current.splice(i, 1);
+          continue;
+        }
+
+        const x1 = fn.nx * W, y1 = fn.ny * H;
+        const x2 = tn.nx * W, y2 = tn.ny * H;
+        const px = x1 + (x2 - x1) * packet.progress;
+        const py = y1 + (y2 - y1) * packet.progress;
+
+        const isCrit = packet.type === 'alert';
+        const isAct = packet.type === 'active';
+        
+        const radius = isCrit ? 5.5 : isAct ? 4.5 : 3;
+        const color = isCrit ? '#ff3b6e' : isAct ? '#a855f7' : '#00c8ff';
+
         ctx.beginPath();
-        ctx.arc(px, py, isCrit ? 4.5 : 3, 0, Math.PI * 2);
-        ctx.fillStyle = isCrit ? '#ff3b6e' : '#00c8ff';
-        ctx.shadowColor = isCrit ? '#ff3b6e' : '#00c8ff';
-        ctx.shadowBlur = 14;
+        ctx.arc(px, py, radius, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = isCrit ? 15 : isAct ? 10 : 6;
         ctx.fill();
         ctx.shadowBlur = 0;
-      });
+      }
 
       // Nodes
       currentNodes.forEach(node => {
@@ -1189,6 +1365,26 @@ const Dashboard = () => {
           ctx.arc(ax, ay, r, 0, Math.PI * 2);
           ctx.fillStyle = ringGrad;
           ctx.fill();
+        }
+
+        // Pulse ripple animation
+        const pulse = nodePulsesRef.current[node.id];
+        if (pulse) {
+          const elapsed = Date.now() - pulse.startTime;
+          if (elapsed < pulse.duration) {
+            const ratio = elapsed / pulse.duration;
+            const r = 13 + ratio * 24;
+            const opacity = 1 - ratio;
+            ctx.beginPath();
+            ctx.arc(ax, ay, r, 0, Math.PI * 2);
+            ctx.strokeStyle = pulse.type === 'alert' ? `rgba(255,59,110,${opacity * 0.7})`
+              : pulse.type === 'active' ? `rgba(168,85,247,${opacity * 0.7})`
+              : `rgba(0,229,160,${opacity * 0.7})`;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          } else {
+            delete nodePulsesRef.current[node.id];
+          }
         }
 
         // Outer ring
