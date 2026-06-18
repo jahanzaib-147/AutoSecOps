@@ -125,7 +125,12 @@ export const dbConnectionAPI = {
 export function createSSEStream(onLog, onAlert) {
   // Point directly to backend port 3001 in development mode to bypass dev-proxy SSE buffering issues
   const isDevPort = window.location.port === '3000';
-  const baseUrl = isDevPort ? `http://${window.location.hostname}:3001` : window.location.origin;
+  let baseUrl = window.location.origin;
+  if (isDevPort) {
+    baseUrl = `http://${window.location.hostname}:3001`;
+  } else if (window.location.hostname.includes('ngrok-free.dev')) {
+    baseUrl = 'https://late-rings-occur.loca.lt';
+  }
   const es = new EventSource(`${baseUrl}/api/stream`, { withCredentials: true });
 
   es.addEventListener('log', (e) => {
