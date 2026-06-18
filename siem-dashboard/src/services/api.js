@@ -124,8 +124,8 @@ export const dbConnectionAPI = {
  */
 export function createSSEStream(onLog, onAlert) {
   // Point directly to backend port 3001 in development mode to bypass dev-proxy SSE buffering issues
-  const isDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-  const baseUrl = isDev ? 'http://localhost:3001' : window.location.origin;
+  const isDevPort = window.location.port === '3000';
+  const baseUrl = isDevPort ? `http://${window.location.hostname}:3001` : window.location.origin;
   const es = new EventSource(`${baseUrl}/api/stream`, { withCredentials: true });
 
   es.addEventListener('log', (e) => {
