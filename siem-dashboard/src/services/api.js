@@ -129,7 +129,7 @@ export function createSSEStream(onLog, onAlert) {
   if (isDevPort) {
     baseUrl = `http://${window.location.hostname}:3001`;
   } else if (window.location.hostname.includes('ngrok-free.dev')) {
-    baseUrl = 'https://hip-clubs-open.loca.lt';
+    baseUrl = 'https://red-drinks-pump.loca.lt';
   }
   const es = new EventSource(`${baseUrl}/api/stream`, { withCredentials: true });
 
